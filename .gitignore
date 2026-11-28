@@ -18,6 +18,7 @@ local.properties
 *.log
 *.ps1
 *.py
+!tools/patcher/create_delta_patch.py
 app/google-services.json
 *.env*
 .env

@@ -24,6 +24,8 @@ object DataPreferences : GlobalPreferencesHolder() {
     var topListPeriod by topListPeriodProperty
     var quickPicksSource by enum(QuickPicksSource.Trending)
     var versionCheckPeriod by enum(VersionCheckPeriod.Daily)
+    var autoUpdateEnabled by boolean(true)
+    var otaWifiOnly by boolean(true)
     var shouldCacheQuickPicks by boolean(true)
     var cachedQuickPicks by json(YoutubeMusicInnertube.RelatedPage())
     var autoSyncPlaylists by boolean(true)

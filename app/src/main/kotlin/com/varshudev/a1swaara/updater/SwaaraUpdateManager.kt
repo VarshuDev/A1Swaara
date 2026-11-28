@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -85,6 +86,15 @@ private val SwaaraCyan = Color(0xFF20CFFF)
 private val SwaaraPrimaryText = Color(0xFFF1F1F5)
 private val SwaaraSecondaryText = Color(0xFF8E8EA0)
 
+data class SwaaraDeltaPatchInfo(
+    val fromVersionCode: Int,
+    val fromVersion: String = "",
+    val patchUrl: String,
+    val patchSha256: String = "",
+    val patchSizeBytes: Long = 0L,
+    val patchSizeLabel: String = ""
+)
+
 data class SwaaraUpdateInfo(
     val version: String,
     val versionCode: Int = 1,
@@ -92,12 +102,17 @@ data class SwaaraUpdateInfo(
     val changelog: String = "",
     val downloadUrl: String = "",
     val githubReleaseUrl: String = "",
-    val forceUpdate: Boolean = false
+    val forceUpdate: Boolean = false,
+    val sha256: String = "",
+    val sizeBytes: Long = 0L,
+    val sizeLabel: String = "",
+    val patches: List<SwaaraDeltaPatchInfo> = emptyList()
 )
 
 sealed class UpdateDownloadState {
     object Idle : UpdateDownloadState()
-    data class Downloading(val percent: Int, val bytesDownloaded: Long, val totalBytes: Long) : UpdateDownloadState()
+    data class Downloading(val percent: Int, val bytesDownloaded: Long, val totalBytes: Long, val isDelta: Boolean = false) : UpdateDownloadState()
+    data class Patching(val percent: Int) : UpdateDownloadState()
     data class ReadyToInstall(val apkFile: File) : UpdateDownloadState()
     data class Error(val message: String) : UpdateDownloadState()
 }
@@ -138,6 +153,27 @@ object SwaaraUpdateManager {
         _downloadState.value = UpdateDownloadState.Idle
     }
 
+    private fun parsePatchesJson(jsonArray: JSONArray?): List<SwaaraDeltaPatchInfo> {
+        if (jsonArray == null) return emptyList()
+        val list = mutableListOf<SwaaraDeltaPatchInfo>()
+        for (i in 0 until jsonArray.length()) {
+            val obj = jsonArray.optJSONObject(i) ?: continue
+            val fromCode = obj.optInt("fromVersionCode", 0)
+            val patchUrl = obj.optString("patchUrl", "")
+            if (fromCode > 0 && patchUrl.isNotBlank()) {
+                list += SwaaraDeltaPatchInfo(
+                    fromVersionCode = fromCode,
+                    fromVersion = obj.optString("fromVersion", ""),
+                    patchUrl = patchUrl,
+                    patchSha256 = obj.optString("patchSha256", ""),
+                    patchSizeBytes = obj.optLong("patchSizeBytes", 0L),
+                    patchSizeLabel = obj.optString("patchSizeLabel", "")
+                )
+            }
+        }
+        return list
+    }
+
     /**
      * Primary OTA check function.
      * Implements a 4-Tier Decentralized OTA checking architecture:
@@ -176,6 +212,23 @@ object SwaaraUpdateManager {
                     }
 
                     if (isNewer) {
+                        @Suppress("UNCHECKED_CAST")
+                        val rawPatches = firestoreData["patches"] as? List<Map<String, Any>>
+                        val patches = rawPatches?.mapNotNull { map ->
+                            val fromCode = (map["fromVersionCode"] as? Number)?.toInt() ?: 0
+                            val patchUrl = map["patchUrl"]?.toString() ?: ""
+                            if (fromCode > 0 && patchUrl.isNotBlank()) {
+                                SwaaraDeltaPatchInfo(
+                                    fromVersionCode = fromCode,
+                                    fromVersion = map["fromVersion"]?.toString() ?: "",
+                                    patchUrl = patchUrl,
+                                    patchSha256 = map["patchSha256"]?.toString() ?: "",
+                                    patchSizeBytes = (map["patchSizeBytes"] as? Number)?.toLong() ?: 0L,
+                                    patchSizeLabel = map["patchSizeLabel"]?.toString() ?: ""
+                                )
+                            } else null
+                        } ?: emptyList()
+
                         detectedUpdate = SwaaraUpdateInfo(
                             version = rawVersion,
                             versionCode = if (remoteVersionCode > 0) remoteVersionCode else currentVersionCode + 1,
@@ -183,7 +236,11 @@ object SwaaraUpdateManager {
                             changelog = firestoreData["changelog"]?.toString() ?: "",
                             downloadUrl = firestoreData["downloadUrl"]?.toString()?.takeIf { it.isNotBlank() } ?: DEFAULT_DOWNLOAD_URL,
                             githubReleaseUrl = firestoreData["releaseUrl"]?.toString() ?: RELEASES_URL,
-                            forceUpdate = (firestoreData["forceUpdate"] as? Boolean) ?: false
+                            forceUpdate = (firestoreData["forceUpdate"] as? Boolean) ?: false,
+                            sha256 = firestoreData["sha256"]?.toString() ?: "",
+                            sizeBytes = (firestoreData["sizeBytes"] as? Number)?.toLong() ?: 0L,
+                            sizeLabel = firestoreData["sizeLabel"]?.toString() ?: "",
+                            patches = patches
                         )
                         Log.i(TAG, "Tier 1 (Firebase Firestore) update discovered: v$rawVersion (code $remoteVersionCode)")
                     }
@@ -229,7 +286,11 @@ object SwaaraUpdateManager {
                                 changelog = json.optString("changelog", ""),
                                 downloadUrl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL),
                                 githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
-                                forceUpdate = json.optBoolean("forceUpdate", false)
+                                forceUpdate = json.optBoolean("forceUpdate", false),
+                                sha256 = json.optString("sha256", ""),
+                                sizeBytes = json.optLong("sizeBytes", 0L),
+                                sizeLabel = json.optString("sizeLabel", ""),
+                                patches = parsePatchesJson(json.optJSONArray("patches"))
                             )
                             Log.i(TAG, "Tier 2 (Supabase) update discovered: v$rawVersion")
                         }
@@ -267,7 +328,11 @@ object SwaaraUpdateManager {
                             changelog = json.optString("changelog", ""),
                             downloadUrl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL),
                             githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
-                            forceUpdate = json.optBoolean("forceUpdate", false)
+                            forceUpdate = json.optBoolean("forceUpdate", false),
+                            sha256 = json.optString("sha256", ""),
+                            sizeBytes = json.optLong("sizeBytes", 0L),
+                            sizeLabel = json.optString("sizeLabel", ""),
+                            patches = parsePatchesJson(json.optJSONArray("patches"))
                         )
 
                         val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
@@ -345,6 +410,94 @@ object SwaaraUpdateManager {
     }
 
     /**
+     * Track A (Fast Delta): Downloads only the compact binary delta patch (~1 MB),
+     * reconstructs the new APK from the currently installed base.apk via SwaaraDeltaPatcher,
+     * verifies SHA-256, and stages installation via modern PackageInstaller session.
+     */
+    suspend fun downloadAndApplyDeltaUpdate(
+        context: Context,
+        update: SwaaraUpdateInfo,
+        patch: SwaaraDeltaPatchInfo
+    ) = withContext(Dispatchers.IO) {
+        try {
+            _downloadState.value = UpdateDownloadState.Downloading(0, 0, patch.patchSizeBytes, isDelta = true)
+
+            val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val patchFile = File(updateDir, "patch_${patch.fromVersionCode}_to_${update.versionCode}.tmp")
+            val targetApk = File(updateDir, "A1_Swaara_v${update.version}.apk")
+
+            if (patchFile.exists()) patchFile.delete()
+            if (targetApk.exists()) targetApk.delete()
+
+            val client = OkHttpClient.Builder()
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+
+            val request = Request.Builder()
+                .url(patch.patchUrl)
+                .header("User-Agent", "A1Swaara-Android")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IOException("HTTP error ${response.code}: ${response.message}")
+                }
+                val body = response.body
+                val totalLength = if (patch.patchSizeBytes > 0) patch.patchSizeBytes else body.contentLength()
+
+                body.byteStream().use { inputStream ->
+                    FileOutputStream(patchFile).use { outputStream ->
+                        val buffer = ByteArray(32 * 1024)
+                        var bytesRead: Int
+                        var downloaded = 0L
+                        var lastReportedPercent = -1
+
+                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                            outputStream.write(buffer, 0, bytesRead)
+                            downloaded += bytesRead
+                            val percent = if (totalLength > 0) ((downloaded * 100) / totalLength).toInt() else 0
+                            if (percent != lastReportedPercent) {
+                                lastReportedPercent = percent
+                                _downloadState.value = UpdateDownloadState.Downloading(percent, downloaded, totalLength, isDelta = true)
+                            }
+                        }
+                        outputStream.flush()
+                    }
+                }
+            }
+
+            _downloadState.value = UpdateDownloadState.Patching(0)
+            val patchResult = SwaaraDeltaPatcher.applyPatch(
+                oldApk = File(context.applicationInfo.sourceDir),
+                patchFile = patchFile,
+                outputApk = targetApk,
+                expectedSha256 = update.sha256,
+                onProgress = { percent ->
+                    _downloadState.value = UpdateDownloadState.Patching(percent)
+                }
+            )
+
+            patchFile.delete()
+
+            val reconstructedApk = patchResult.getOrThrow()
+            _downloadState.value = UpdateDownloadState.ReadyToInstall(reconstructedApk)
+
+            withContext(Dispatchers.Main) {
+                val sessionRes = SwaaraPackageInstaller.installViaSession(context, reconstructedApk, isSilent = false)
+                if (sessionRes.isFailure) {
+                    installApk(context, reconstructedApk)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Delta update failed, falling back to full APK", e)
+            _downloadState.value = UpdateDownloadState.Error("Delta failed: ${e.message}. You can download the full APK.")
+        }
+    }
+
+    /**
      * Downloads the APK directly inside the app using OkHttp with streaming progress,
      * saving it to app-specific storage and prompting the Android package installer.
      */
@@ -403,7 +556,10 @@ object SwaaraUpdateManager {
 
             _downloadState.value = UpdateDownloadState.ReadyToInstall(apkFile)
             withContext(Dispatchers.Main) {
-                installApk(context, apkFile)
+                val sessionRes = SwaaraPackageInstaller.installViaSession(context, apkFile, isSilent = false)
+                if (sessionRes.isFailure) {
+                    installApk(context, apkFile)
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "In-app download failed", e)
@@ -415,22 +571,7 @@ object SwaaraUpdateManager {
      * Prompts the Android OS package installer to install the downloaded APK
      */
     fun installApk(context: Context, apkFile: File) {
-        try {
-            val fileUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.provider",
-                apkFile
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(fileUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to launch package installer", e)
-            context.toast("Install prompt failed: ${e.message}")
-        }
+        SwaaraPackageInstaller.installViaSystemPrompt(context, apkFile)
     }
 
     /** Posts an Android System Status Bar Notification with sound, vibration, and direct action */
@@ -746,45 +887,114 @@ fun SwaaraForceUpdateDialog(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
+                // Check if a Track A delta patch is available for current version
+                val matchingDelta = resolvedUpdateInfo.patches.firstOrNull { it.fromVersionCode == BuildConfig.VERSION_CODE }
+
                 // DOWNLOAD & INSTALL AREA
                 when (val state = downloadState) {
                     is UpdateDownloadState.Idle -> {
-                        // In-App Download Button
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .shadow(
-                                    elevation = 14.dp,
-                                    shape = RoundedCornerShape(24.dp),
-                                    ambientColor = Color.Black,
-                                    spotColor = SwaaraMagenta.copy(alpha = 0.5f)
-                                )
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Brush.horizontalGradient(listOf(SwaaraMagenta, SwaaraViolet)))
-                                .clickable {
-                                    coroutineScope.launch {
-                                        SwaaraUpdateManager.downloadAndInstallUpdate(context, resolvedUpdateInfo)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        if (matchingDelta != null) {
+                            // Primary: Fast Delta Update (Track A)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .shadow(
+                                        elevation = 14.dp,
+                                        shape = RoundedCornerShape(24.dp),
+                                        ambientColor = Color.Black,
+                                        spotColor = SwaaraCyan.copy(alpha = 0.5f)
+                                    )
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Brush.horizontalGradient(listOf(SwaaraCyan, SwaaraViolet)))
+                                    .clickable {
+                                        coroutineScope.launch {
+                                            SwaaraUpdateManager.downloadAndApplyDeltaUpdate(context, resolvedUpdateInfo, matchingDelta)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.download),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.download),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Fast Delta Update (${matchingDelta.patchSizeLabel.ifBlank { "1.5 MB" }})",
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Secondary: Full APK Download (Track B)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(21.dp))
+                                    .background(SwaaraElevatedSurface)
+                                    .border(1.dp, SwaaraMagenta.copy(alpha = 0.6f), RoundedCornerShape(21.dp))
+                                    .clickable {
+                                        coroutineScope.launch {
+                                            SwaaraUpdateManager.downloadAndInstallUpdate(context, resolvedUpdateInfo)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
-                                    text = "Update Now (Download Inside App)",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
+                                    text = "Download Full APK (${resolvedUpdateInfo.sizeLabel.ifBlank { "13 MB" }})",
+                                    color = SwaaraPrimaryText,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        } else {
+                            // Standard In-App Download Button (Full APK)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .shadow(
+                                        elevation = 14.dp,
+                                        shape = RoundedCornerShape(24.dp),
+                                        ambientColor = Color.Black,
+                                        spotColor = SwaaraMagenta.copy(alpha = 0.5f)
+                                    )
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Brush.horizontalGradient(listOf(SwaaraMagenta, SwaaraViolet)))
+                                    .clickable {
+                                        coroutineScope.launch {
+                                            SwaaraUpdateManager.downloadAndInstallUpdate(context, resolvedUpdateInfo)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.download),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Update Now (${resolvedUpdateInfo.sizeLabel.ifBlank { "Download Inside App" }})",
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
@@ -798,10 +1008,10 @@ fun SwaaraForceUpdateDialog(
                                 .clip(RoundedCornerShape(21.dp))
                                 .background(SwaaraElevatedSurface)
                                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(21.dp))
-                                .clickable {
-                                    SwaaraUpdateManager.setMandatoryLock(true)
-                                    onDismiss?.invoke()
-                                },
+                            .clickable {
+                                SwaaraUpdateManager.setMandatoryLock(true)
+                                onDismiss?.invoke()
+                            },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -829,7 +1039,7 @@ fun SwaaraForceUpdateDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Downloading update inside app...",
+                                    text = if (state.isDelta) "Downloading fast delta update..." else "Downloading update inside app...",
                                     color = SwaaraPrimaryText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -866,6 +1076,57 @@ fun SwaaraForceUpdateDialog(
                         }
                     }
 
+                    is UpdateDownloadState.Patching -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(SwaaraElevatedSurface)
+                                .border(1.dp, SwaaraCyan.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                                .padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Reconstructing update on device...",
+                                    color = SwaaraPrimaryText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${state.percent}%",
+                                    color = SwaaraCyan,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            LinearProgressIndicator(
+                                progress = { state.percent / 100f },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = SwaaraCyan,
+                                trackColor = Color.White.copy(alpha = 0.08f)
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "Applying byte diffs & verifying SHA-256...",
+                                color = SwaaraSecondaryText,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
                     is UpdateDownloadState.ReadyToInstall -> {
                         Box(
                             modifier = Modifier
@@ -880,7 +1141,12 @@ fun SwaaraForceUpdateDialog(
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(Brush.horizontalGradient(listOf(SwaaraCyan, SwaaraViolet)))
                                 .clickable {
-                                    SwaaraUpdateManager.installApk(context, state.apkFile)
+                                    coroutineScope.launch {
+                                        val sessionRes = SwaaraPackageInstaller.installViaSession(context, state.apkFile, isSilent = false)
+                                        if (sessionRes.isFailure) {
+                                            SwaaraUpdateManager.installApk(context, state.apkFile)
+                                        }
+                                    }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
