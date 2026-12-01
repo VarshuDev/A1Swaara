@@ -621,13 +621,21 @@ fun SwaaraHomeScreen(
         }
     }
 
-    Column(
+    var christmasSnowEnabled by remember {
+        mutableStateOf(userPrefs.getBoolean("christmas_snow_enabled", true))
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(SwaaraObsidian)
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 130.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 130.dp)
+        ) {
         // 1. Top Header Area
         Row(
             modifier = Modifier
@@ -729,6 +737,8 @@ fun SwaaraHomeScreen(
                 }
             }
         }
+        SwaaraChristmasLightsDivider()
+
         // Dual Feed Mode Switcher (Music vs Podcasts)
         Row(
             modifier = Modifier
@@ -999,6 +1009,21 @@ fun SwaaraHomeScreen(
         if (selectedFeedMode == SwaaraFeedMode.PODCASTS) {
             SwaaraPodcastEnvironment()
         } else {
+            // Christmas Winter Edition Hero Card
+            SwaaraChristmasHeroCard(
+                snowEnabled = christmasSnowEnabled,
+                onToggleSnow = {
+                    val next = !christmasSnowEnabled
+                    christmasSnowEnabled = next
+                    userPrefs.edit().putBoolean("christmas_snow_enabled", next).apply()
+                },
+                onPlayHolidayMix = {
+                    searchRoute.global("Christmas holiday acoustic hits")
+                }
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
             // 2. Category / Language Discovery Rail
         SwaaraLanguageChips(
             selectedLanguage = selectedLanguage,
@@ -1372,6 +1397,12 @@ fun SwaaraHomeScreen(
             }
         }
         }
+    }
+
+    SwaaraChristmasSnowfallOverlay(
+        enabled = christmasSnowEnabled,
+        modifier = Modifier.matchParentSize()
+    )
     }
 }
 
