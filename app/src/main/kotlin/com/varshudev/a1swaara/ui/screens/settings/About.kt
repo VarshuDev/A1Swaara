@@ -116,9 +116,13 @@ class VersionCheckWorker(
 
         val update = SwaaraUpdateManager.checkForUpdates(
             context = applicationContext,
-            forceCheck = false
+            forceCheck = false,
+            suppressNotification = DataPreferences.autoUpdateEnabled
         )
 
+        if (update != null && DataPreferences.autoUpdateEnabled && !update.forceUpdate) {
+            SwaaraOtaWorker.triggerImmediate(applicationContext)
+        }
         return if (update != null) Result.success() else Result.retry()
     }
 }

@@ -11,9 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.varshudev.a1swaara.preferences.DataPreferences
 import com.varshudev.a1swaara.ui.screens.SwaaraAppShell
 import com.varshudev.a1swaara.updater.SwaaraForceUpdateDialog
 import com.varshudev.a1swaara.updater.SwaaraUpdateManager
+import com.varshudev.a1swaara.work.SwaaraOtaWorker
 
 enum class SwaaraNavDestination {
     Splash,
@@ -41,8 +43,18 @@ fun SwaaraRootNavHost() {
     var showDialog by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        // Automatically check GitHub repository and raw version.json for OTA updates on startup
-        SwaaraUpdateManager.checkForUpdates(context = context, forceCheck = false)
+        // Automatically check for OTA updates on startup.
+        // When Background Auto-Updates are enabled (and not a mandatory forced lock), suppress modal/notif
+        // and silently trigger the background delta worker instead—zero interruption like Play Store.
+        val silentMode = DataPreferences.autoUpdateEnabled
+        val update = SwaaraUpdateManager.checkForUpdates(
+            context = context,
+            forceCheck = false,
+            suppressNotification = silentMode
+        )
+        if (update != null && silentMode && !update.forceUpdate) {
+            SwaaraOtaWorker.triggerImmediate(context)
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -84,8 +96,13 @@ fun SwaaraRootNavHost() {
             }
         }
 
-        // OTA Update Modal Overlay if newer release is detected
-        if (showDialog && isUpdateAvailable && (updateInfo != null || latestRelease != null)) {
+        // OTA Update Modal Overlay (shown only when auto-update is off or update is forced)
+        val shouldShowUpdateModal = showDialog &&
+            isUpdateAvailable &&
+            (updateInfo != null || latestRelease != null) &&
+            (!DataPreferences.autoUpdateEnabled || updateInfo?.forceUpdate == true)
+
+        if (shouldShowUpdateModal) {
             SwaaraForceUpdateDialog(
                 release = latestRelease,
                 updateInfo = updateInfo,

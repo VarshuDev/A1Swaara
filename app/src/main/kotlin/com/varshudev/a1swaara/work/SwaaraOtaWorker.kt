@@ -6,7 +6,9 @@ import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -44,6 +46,39 @@ class SwaaraOtaWorker(
     companion object {
         private const val TAG = "SwaaraOtaWorker"
         private const val WORK_NAME = "swaara_background_ota_worker"
+        private const val IMMEDIATE_WORK_NAME = "swaara_background_ota_immediate"
+
+        /**
+         * Triggers a silent one-time background delta OTA update immediately when constraints are met.
+         */
+        fun triggerImmediate(context: Context) = runCatching {
+            if (!DataPreferences.autoUpdateEnabled) return@runCatching
+            val workManager = WorkManager.getInstance(context)
+
+            val networkType = if (DataPreferences.otaWifiOnly) {
+                NetworkType.UNMETERED
+            } else {
+                NetworkType.CONNECTED
+            }
+
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(networkType)
+                .setRequiresBatteryNotLow(true)
+                .build()
+
+            val request = OneTimeWorkRequestBuilder<SwaaraOtaWorker>()
+                .setConstraints(constraints)
+                .build()
+
+            workManager.enqueueUniqueWork(
+                IMMEDIATE_WORK_NAME,
+                ExistingWorkPolicy.KEEP,
+                request
+            )
+            Log.i(TAG, "Triggered immediate silent background delta OTA worker")
+        }.onFailure {
+            Log.e(TAG, "Failed to enqueue immediate SwaaraOtaWorker", it)
+        }
 
         /**
          * Enqueues or updates the periodic background OTA worker with user-configured constraints.
