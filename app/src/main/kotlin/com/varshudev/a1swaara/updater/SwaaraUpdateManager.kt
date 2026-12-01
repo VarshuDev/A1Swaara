@@ -125,6 +125,7 @@ object SwaaraUpdateManager {
     const val REPO_URL = "https://github.com/VarshuDev/A1Swaara_apk"
     const val RELEASES_URL = "https://github.com/VarshuDev/A1Swaara_apk/releases/latest"
     const val VERSION_JSON_URL = "https://raw.githubusercontent.com/VarshuDev/A1Swaara_apk/main/version.json"
+    const val BETA_VERSION_JSON_URL = "https://raw.githubusercontent.com/VarshuDev/A1Swaara_apk/beta/version.json"
     const val SUPABASE_VERSION_URL = "https://raw.githubusercontent.com/VarshuDev/A1Swaara_apk/main/version.json"
     const val DEFAULT_DOWNLOAD_URL = "https://github.com/VarshuDev/A1Swaara_apk/raw/main/A1_Swaara_v1.0.2.apk"
 
@@ -193,7 +194,58 @@ object SwaaraUpdateManager {
         val currentVersion = BuildConfig.VERSION_NAME.trim().removePrefix("v").substringBeforeLast("-")
         val currentVersionCode = BuildConfig.VERSION_CODE
         var detectedUpdate: SwaaraUpdateInfo? = null
+        val isBetaChannel = com.varshudev.a1swaara.preferences.DataPreferences.otaBetaChannel
 
+        if (isBetaChannel) {
+            try {
+                val url = URL("$BETA_VERSION_JSON_URL?t=${System.currentTimeMillis()}")
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "A1Swaara-Android-Beta")
+                    setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+                    setRequestProperty("Pragma", "no-cache")
+                }
+
+                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                    val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
+                    val json = JSONObject(jsonText)
+                    val rawVersion = json.optString("version", "").trim().removePrefix("v")
+
+                    if (rawVersion.isNotBlank()) {
+                        val remoteVersionCode = json.optInt("versionCode", 1)
+                        val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
+                        val isNewer = if (isSameVersion) {
+                            false
+                        } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
+                            remoteVersionCode > currentVersionCode
+                        } else {
+                            isRemoteVersionNewer(currentVersion, rawVersion)
+                        }
+
+                        if (isNewer) {
+                            detectedUpdate = SwaaraUpdateInfo(
+                                version = rawVersion,
+                                versionCode = remoteVersionCode,
+                                title = json.optString("title", "A1 Swaara v$rawVersion (Beta)"),
+                                changelog = json.optString("changelog", ""),
+                                downloadUrl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL),
+                                githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
+                                forceUpdate = json.optBoolean("forceUpdate", false),
+                                sha256 = json.optString("sha256", ""),
+                                sizeBytes = json.optLong("sizeBytes", 0L),
+                                sizeLabel = json.optString("sizeLabel", ""),
+                                patches = parsePatchesJson(json.optJSONArray("patches"))
+                            )
+                            Log.i(TAG, "Beta Channel update discovered: v$rawVersion (code $remoteVersionCode)")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Beta channel update check failed: ${e.message}")
+            }
+        } else {
         // 1. Tier 1: Check Firebase Firestore app_config/update (Sovereign primary OTA)
         try {
             val firestoreData = SwaaraCloudConfig.getDocument("app_config/update")
@@ -386,6 +438,7 @@ object SwaaraUpdateManager {
             } catch (e: Exception) {
                 Log.w(TAG, "Tier 4 (GitHub releases) check failed: ${e.message}")
             }
+        }
         }
 
         // 3. Process Result & Post OTA Notification
