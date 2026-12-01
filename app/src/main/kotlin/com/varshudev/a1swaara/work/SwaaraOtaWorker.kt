@@ -48,8 +48,14 @@ class SwaaraOtaWorker(
         /**
          * Enqueues or updates the periodic background OTA worker with user-configured constraints.
          */
-        fun upsert(context: Context) = runCatching {
+        fun upsert(context: Context, updateExisting: Boolean = false) = runCatching {
             val workManager = WorkManager.getInstance(context)
+
+            if (!DataPreferences.autoUpdateEnabled) {
+                workManager.cancelUniqueWork(WORK_NAME)
+                Log.i(TAG, "SwaaraOtaWorker cancelled (autoUpdateEnabled=false)")
+                return@runCatching
+            }
 
             val networkType = if (DataPreferences.otaWifiOnly) {
                 NetworkType.UNMETERED
@@ -72,7 +78,7 @@ class SwaaraOtaWorker(
 
             workManager.enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                if (updateExisting) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
             Log.i(TAG, "SwaaraOtaWorker scheduled successfully (wifiOnly=${DataPreferences.otaWifiOnly})")
@@ -89,7 +95,12 @@ class SwaaraOtaWorker(
 
         try {
             Log.i(TAG, "Executing background OTA check...")
-            val update = SwaaraUpdateManager.checkForUpdates(applicationContext, forceCheck = true, showToastIfUpToDate = false)
+            val update = SwaaraUpdateManager.checkForUpdates(
+                applicationContext,
+                forceCheck = true,
+                showToastIfUpToDate = false,
+                suppressNotification = true
+            )
             if (update == null) {
                 Log.i(TAG, "No update available; app is current (v${BuildConfig.VERSION_NAME})")
                 return@withContext Result.success()

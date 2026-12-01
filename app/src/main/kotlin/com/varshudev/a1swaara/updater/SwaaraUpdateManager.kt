@@ -187,7 +187,8 @@ object SwaaraUpdateManager {
     suspend fun checkForUpdates(
         context: Context,
         forceCheck: Boolean = false,
-        showToastIfUpToDate: Boolean = false
+        showToastIfUpToDate: Boolean = false,
+        suppressNotification: Boolean = false
     ): SwaaraUpdateInfo? = withContext(Dispatchers.IO) {
         val currentVersion = BuildConfig.VERSION_NAME.trim().removePrefix("v").substringBeforeLast("-")
         val currentVersionCode = BuildConfig.VERSION_CODE
@@ -393,7 +394,9 @@ object SwaaraUpdateManager {
             _isUpdateAvailable.value = true
 
             Log.i(TAG, "OTA Update Found: v${detectedUpdate.version} (Current: $currentVersion)")
-            postOtaNotification(context, detectedUpdate)
+            if (!suppressNotification) {
+                postOtaNotification(context, detectedUpdate)
+            }
             return@withContext detectedUpdate
         } else {
             _isUpdateAvailable.value = false

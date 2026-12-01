@@ -3,6 +3,8 @@ package com.varshudev.a1swaara.ui.screens.settings
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,7 +64,9 @@ import kotlin.time.toJavaDuration
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.varshudev.a1swaara.updater.SwaaraForceUpdateDialog
+import com.varshudev.a1swaara.updater.SwaaraPackageInstaller
 import com.varshudev.a1swaara.updater.SwaaraUpdateManager
+import com.varshudev.a1swaara.work.SwaaraOtaWorker
 import kotlinx.coroutines.launch
 
 private val VERSION_NAME = BuildConfig.VERSION_NAME.substringBeforeLast("-")
@@ -255,6 +259,60 @@ fun About() = SettingsCategoryScreen(
                 VersionCheckWorker.upsert(context.applicationContext, it.period)
             },
             valueText = { it.displayName() }
+        )
+    }
+
+    SettingsGroup(title = "Background Auto-Update (OTA)") {
+        var autoUpdateEnabled by remember { mutableStateOf(DataPreferences.autoUpdateEnabled) }
+        SwitchSettingsEntry(
+            title = "Background Auto-Updates (Delta)",
+            text = "Automatically download compact delta patches & update in background",
+            isChecked = autoUpdateEnabled,
+            onCheckedChange = {
+                autoUpdateEnabled = it
+                DataPreferences.autoUpdateEnabled = it
+                SwaaraOtaWorker.upsert(context.applicationContext, updateExisting = true)
+            }
+        )
+
+        var otaWifiOnly by remember { mutableStateOf(DataPreferences.otaWifiOnly) }
+        SwitchSettingsEntry(
+            title = "Auto-Update on Wi-Fi Only",
+            text = "Only download background updates when connected to unmetered Wi-Fi",
+            isChecked = otaWifiOnly,
+            isEnabled = autoUpdateEnabled,
+            onCheckedChange = {
+                otaWifiOnly = it
+                DataPreferences.otaWifiOnly = it
+                SwaaraOtaWorker.upsert(context.applicationContext, updateExisting = true)
+            }
+        )
+
+        var canInstallSilently by remember(isCompositionLaunched()) {
+            mutableStateOf(SwaaraPackageInstaller.canRequestPackageInstalls(context))
+        }
+        val installPermissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult(),
+            onResult = {
+                canInstallSilently = SwaaraPackageInstaller.canRequestPackageInstalls(context)
+            }
+        )
+        SettingsEntry(
+            title = "Silent Auto-Update Permission",
+            text = if (canInstallSilently) {
+                "Enabled • Updates apply silently without prompts on Android 12+"
+            } else {
+                "Tap to allow A1 Swaara to install background updates silently"
+            },
+            onClick = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                    installPermissionLauncher.launch(intent)
+                }
+            }
         )
     }
 
