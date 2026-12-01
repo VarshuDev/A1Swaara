@@ -26,6 +26,8 @@ object DataPreferences : GlobalPreferencesHolder() {
     var versionCheckPeriod by enum(VersionCheckPeriod.Daily)
     var autoUpdateEnabled by boolean(true)
     var otaWifiOnly by boolean(true)
+    var otaBetaUnlocked by boolean(false)
+    var otaBetaChannel by boolean(false)
     var shouldCacheQuickPicks by boolean(true)
     var cachedQuickPicks by json(YoutubeMusicInnertube.RelatedPage())
     var autoSyncPlaylists by boolean(true)

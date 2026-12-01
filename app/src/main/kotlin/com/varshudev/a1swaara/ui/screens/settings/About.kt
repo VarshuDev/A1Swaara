@@ -48,6 +48,7 @@ import com.varshudev.a1swaara.utils.center
 import com.varshudev.a1swaara.utils.hasPermission
 import com.varshudev.a1swaara.utils.pendingIntent
 import com.varshudev.a1swaara.utils.semiBold
+import com.varshudev.a1swaara.utils.toast
 import app.a1swaara.core.data.utils.Version
 import app.a1swaara.core.data.utils.version
 import app.a1swaara.core.ui.LocalAppearance
@@ -169,7 +170,29 @@ fun About() = SettingsCategoryScreen(
         onResult = { hasPermission = it }
     )
 
+    var devTapCount by remember { mutableStateOf(0) }
+    var betaUnlocked by remember { mutableStateOf(DataPreferences.otaBetaUnlocked) }
+
     SettingsGroup(title = "Developer") {
+        SettingsEntry(
+            title = "Build Signature",
+            text = "v$VERSION_NAME (Code ${BuildConfig.VERSION_CODE}) • ${if (DataPreferences.otaBetaChannel) "Beta Track" else "Stable Track"}",
+            onClick = {
+                if (!betaUnlocked) {
+                    devTapCount += 1
+                    val left = 5 - devTapCount
+                    if (left <= 0) {
+                        betaUnlocked = true
+                        DataPreferences.otaBetaUnlocked = true
+                        context.toast("Developer Beta OTA Channel unlocked!")
+                    } else if (devTapCount >= 2) {
+                        context.toast("$left more tap${if (left == 1) "" else "s"} for Beta OTA")
+                    }
+                } else {
+                    context.toast("Developer Beta OTA options are visible below")
+                }
+            }
+        )
         SettingsEntry(
             title = "Developer & Creator",
             text = "VarshuDev (@varshudev)",
@@ -318,6 +341,22 @@ fun About() = SettingsCategoryScreen(
                 }
             }
         )
+
+        var betaChannelEnabled by remember { mutableStateOf(DataPreferences.otaBetaChannel) }
+        if (betaUnlocked || betaChannelEnabled) {
+            SwitchSettingsEntry(
+                title = "Developer Beta / Canary OTA",
+                text = "Receive private pre-release updates from the beta branch before public rollout",
+                isChecked = betaChannelEnabled,
+                onCheckedChange = {
+                    betaChannelEnabled = it
+                    DataPreferences.otaBetaChannel = it
+                    if (it && autoUpdateEnabled) {
+                        SwaaraOtaWorker.triggerImmediate(context.applicationContext)
+                    }
+                }
+            )
+        }
     }
 
     if (otaDialogOpen && (updateInfo != null || latestRelease != null)) {
