@@ -12,6 +12,7 @@ import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -35,7 +36,22 @@ data class SupabaseSession(
  */
 object SwaaraSupabaseClient {
     private const val TAG = "SwaaraSupabaseClient"
+    private const val DNS_UNREACHABLE_COOLDOWN_MS = 5 * 60 * 1000L
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+    @Volatile
+    private var lastUnreachableAtMs: Long = 0L
+
+    fun isReachable(): Boolean {
+        val last = lastUnreachableAtMs
+        return last == 0L || (System.currentTimeMillis() - last) >= DNS_UNREACHABLE_COOLDOWN_MS
+    }
+
+    private fun handleNetworkFailure(e: Exception) {
+        if (e is UnknownHostException || e.cause is UnknownHostException) {
+            lastUnreachableAtMs = System.currentTimeMillis()
+        }
+    }
 
     val BASE_URL: String get() = BuildConfig.SWAARA_SUPABASE_URL.trimEnd('/')
     val ANON_KEY: String get() = BuildConfig.SWAARA_SUPABASE_ANON_KEY.trim()
@@ -65,6 +81,7 @@ object SwaaraSupabaseClient {
      * Executes GET against PostgREST endpoint: /rest/v1/{table}?{queryParams}
      */
     fun get(table: String, queryParams: String? = null, authToken: String? = null): JSONArray? {
+        if (!isReachable()) return null
         val queryStr = if (queryParams.isNullOrBlank()) "" else "?$queryParams"
         val url = "$BASE_URL/rest/v1/$table$queryStr"
 
@@ -83,6 +100,7 @@ object SwaaraSupabaseClient {
                 if (body.startsWith("[")) JSONArray(body) else JSONArray().put(JSONObject(body))
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error executing GET on $table", e)
             null
         }
@@ -92,6 +110,7 @@ object SwaaraSupabaseClient {
      * Executes POST against PostgREST endpoint to insert rows.
      */
     fun insert(table: String, jsonBody: String, authToken: String? = null): Boolean {
+        if (!isReachable()) return false
         val url = "$BASE_URL/rest/v1/$table"
         val reqBody = jsonBody.toRequestBody(JSON_MEDIA_TYPE)
 
@@ -109,6 +128,7 @@ object SwaaraSupabaseClient {
                 response.isSuccessful
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error inserting into $table", e)
             false
         }
@@ -118,6 +138,7 @@ object SwaaraSupabaseClient {
      * Executes Upsert (Insert on conflict update) against PostgREST endpoint.
      */
     fun upsert(table: String, jsonBody: String, onConflict: String? = null, authToken: String? = null): Boolean {
+        if (!isReachable()) return false
         val url = if (onConflict.isNullOrBlank()) {
             "$BASE_URL/rest/v1/$table"
         } else {
@@ -141,6 +162,7 @@ object SwaaraSupabaseClient {
                 response.isSuccessful
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error upserting to $table", e)
             false
         }
@@ -150,6 +172,7 @@ object SwaaraSupabaseClient {
      * Executes PATCH against PostgREST endpoint: /rest/v1/{table}?{queryParams}
      */
     fun patch(table: String, jsonBody: String, queryParams: String, authToken: String? = null): Boolean {
+        if (!isReachable()) return false
         val url = "$BASE_URL/rest/v1/$table?$queryParams"
         val reqBody = jsonBody.toRequestBody(JSON_MEDIA_TYPE)
 
@@ -167,6 +190,7 @@ object SwaaraSupabaseClient {
                 response.isSuccessful
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error patching $table", e)
             false
         }
@@ -176,6 +200,7 @@ object SwaaraSupabaseClient {
      * Executes DELETE against PostgREST endpoint: /rest/v1/{table}?{queryParams}
      */
     fun delete(table: String, queryParams: String, authToken: String? = null): Boolean {
+        if (!isReachable()) return false
         val url = "$BASE_URL/rest/v1/$table?$queryParams"
 
         val req = buildHeaders(authToken)
@@ -192,6 +217,7 @@ object SwaaraSupabaseClient {
                 response.isSuccessful
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error deleting from $table", e)
             false
         }
@@ -201,6 +227,7 @@ object SwaaraSupabaseClient {
      * Exchanges Google ID Token with Supabase Auth for an authenticated session.
      */
     fun signInWithGoogleIdToken(idToken: String): SupabaseSession? {
+        if (!isReachable()) return null
         val url = "$BASE_URL/auth/v1/token?grant_type=id_token"
         val payload = JSONObject().apply {
             put("provider", "google")
@@ -226,6 +253,7 @@ object SwaaraSupabaseClient {
                 parseSession(JSONObject(bodyStr))
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error during Supabase Google ID token sign-in", e)
             null
         }
@@ -250,6 +278,7 @@ object SwaaraSupabaseClient {
 
     /** Exchange a refresh token for a new Supabase session. */
     fun refreshSession(refreshToken: String): SupabaseSession? {
+        if (!isReachable()) return null
         val payload = JSONObject().put("refresh_token", refreshToken)
         val request = Request.Builder()
             .url("$BASE_URL/auth/v1/token?grant_type=refresh_token")
@@ -266,6 +295,7 @@ object SwaaraSupabaseClient {
                 }
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.w(TAG, "Session refresh failed", e)
             null
         }
@@ -275,6 +305,7 @@ object SwaaraSupabaseClient {
      * Fetches current user profile from /auth/v1/user using auth token.
      */
     fun getUser(authToken: String): JSONObject? {
+        if (!isReachable()) return null
         val url = "$BASE_URL/auth/v1/user"
         val req = buildHeaders(authToken).url(url).get().build()
         return try {
@@ -284,6 +315,7 @@ object SwaaraSupabaseClient {
                 JSONObject(body)
             }
         } catch (e: Exception) {
+            handleNetworkFailure(e)
             Log.e(TAG, "Error fetching user info", e)
             null
         }

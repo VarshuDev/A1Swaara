@@ -150,7 +150,9 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -213,6 +215,8 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
     private var reverb: PresetReverb? = null
 
     private val binder = Binder()
+    @Volatile
+    private var isReleased = false
 
     private var isNotificationStarted = false
     override val notificationId get() = ServiceNotifications.default.notificationId!!
@@ -579,6 +583,7 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        runCatching { saveQueueBlocking() }
         if (!player.shouldBePlaying || PlayerPreferences.stopWhenClosed)
             broadcastPendingIntent<NotificationDismissReceiver>().send()
         super.onTaskRemoved(rootIntent)
@@ -588,9 +593,10 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         maybeSavePlayerQueue()
 
     override fun onDestroy() {
+        isReleased = true
         activeBinder.value = null
         runCatching {
-            maybeSavePlayerQueue(immediately = true)
+            saveQueueBlocking()
 
             unregisterAudioDeviceCallback()
             player.removeListener(this)
@@ -703,6 +709,10 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
 
         mediaItemState.update { mediaItem }
+        if (mediaItem != null) {
+            saveLastPlaybackSnapshot(mediaItem, player.currentPosition.coerceAtLeast(0L))
+            maybeSavePlayerQueue()
+        }
 
         maybeRecoverPlaybackError()
         maybeNormalizeVolume()
@@ -799,6 +809,66 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
     }
 
+    private fun saveLastPlaybackSnapshot(mediaItem: MediaItem, positionMs: Long) {
+        runCatching {
+            val prefs = getSharedPreferences(LAST_PLAYBACK_PREFS, Context.MODE_PRIVATE)
+            val extras = mediaItem.mediaMetadata.extras?.songBundle
+            prefs.edit()
+                .putString("media_id", mediaItem.mediaId)
+                .putString("title", mediaItem.mediaMetadata.title?.toString().orEmpty())
+                .putString("artist", mediaItem.mediaMetadata.artist?.toString().orEmpty())
+                .putString("artwork_uri", mediaItem.mediaMetadata.artworkUri?.toString().orEmpty())
+                .putString("duration_text", extras?.durationText.orEmpty())
+                .putBoolean("is_podcast", mediaItem.mediaMetadata.extras?.getBoolean("is_podcast") == true)
+                .putLong("position_ms", positionMs.coerceAtLeast(0L))
+                .apply()
+        }
+    }
+
+    private fun buildQueueSnapshotFromMain(): Pair<List<QueuedMediaItem>, Pair<MediaItem, Long>>? {
+        val mediaItems = player.currentTimeline.mediaItems
+        val mediaItemIndex = player.currentMediaItemIndex
+        val mediaItemPosition = player.currentPosition.coerceAtLeast(0L)
+        if (mediaItems.isEmpty() || mediaItemIndex !in mediaItems.indices) return null
+
+        val startIndex = (mediaItemIndex - PERSISTENT_QUEUE_MAX_PAST_ITEMS).coerceAtLeast(0)
+        val endExclusive = (mediaItemIndex + PERSISTENT_QUEUE_MAX_FUTURE_ITEMS + 1)
+            .coerceAtMost(mediaItems.size)
+        val persistedCurrentIndex = mediaItemIndex - startIndex
+
+        val queue = mediaItems.subList(startIndex, endExclusive).mapIndexed { index, mediaItem ->
+            QueuedMediaItem(
+                id = index.toLong() + 1L,
+                mediaItem = mediaItem,
+                position = if (index == persistedCurrentIndex) mediaItemPosition else null
+            )
+        }
+        return queue to (mediaItems[mediaItemIndex] to mediaItemPosition)
+    }
+
+    private fun saveQueueBlocking() {
+        if (!PlayerPreferences.persistentQueue) return
+        queuePersistenceJob?.cancel()
+
+        val captured = runCatching {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                buildQueueSnapshotFromMain()
+            } else {
+                null
+            }
+        }.getOrNull() ?: return
+
+        val (queue, currentPair) = captured
+        saveLastPlaybackSnapshot(currentPair.first, currentPair.second)
+        runCatching {
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(1500L) {
+                    playerRepository.saveQueue(queue)
+                }
+            }
+        }
+    }
+
     private fun maybeSavePlayerQueue(immediately: Boolean = false) {
         if (!PlayerPreferences.persistentQueue) return
 
@@ -806,25 +876,12 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         queuePersistenceJob = coroutineScope.launch {
             if (!immediately) delay(PERSISTENT_QUEUE_SAVE_DEBOUNCE_MS)
 
-            val queue = withContext(Dispatchers.Main) {
-                val mediaItems = player.currentTimeline.mediaItems
-                val mediaItemIndex = player.currentMediaItemIndex
-                val mediaItemPosition = player.currentPosition
-                if (mediaItems.isEmpty() || mediaItemIndex !in mediaItems.indices) return@withContext null
-
-                val startIndex = (mediaItemIndex - PERSISTENT_QUEUE_MAX_PAST_ITEMS).coerceAtLeast(0)
-                val endExclusive = (mediaItemIndex + PERSISTENT_QUEUE_MAX_FUTURE_ITEMS + 1)
-                    .coerceAtMost(mediaItems.size)
-                val persistedCurrentIndex = mediaItemIndex - startIndex
-
-                mediaItems.subList(startIndex, endExclusive).mapIndexed { index, mediaItem ->
-                    QueuedMediaItem(
-                        id = index.toLong() + 1L,
-                        mediaItem = mediaItem,
-                        position = if (index == persistedCurrentIndex) mediaItemPosition else null
-                    )
-                }
+            val captured = withContext(Dispatchers.Main) {
+                buildQueueSnapshotFromMain()
             } ?: return@launch
+
+            val (queue, currentPair) = captured
+            saveLastPlaybackSnapshot(currentPair.first, currentPair.second)
 
             runCatching {
                 playerRepository.saveQueue(queue)
@@ -832,13 +889,27 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
     }
 
-    private fun maybeRestorePlayerQueue() {
-        if (!PlayerPreferences.persistentQueue) return
+    private fun maybeRestorePlayerQueue(autoPlayAfterRestore: Boolean = false) {
+        if (!PlayerPreferences.persistentQueue && !autoPlayAfterRestore) return
 
         coroutineScope.launch {
-            val queue = withContext(Dispatchers.IO) {
-                playerRepository.loadQueue().also {
-                    if (it.isNotEmpty()) playerRepository.clearQueue()
+            var queue = withContext(Dispatchers.IO) {
+                runCatching { playerRepository.loadQueue() }.getOrDefault(emptyList())
+            }
+
+            // Fallback to lightweight snapshot or latest DB history item if queue table was empty
+            if (queue.isEmpty()) {
+                val fallback = withContext(Dispatchers.IO) {
+                    loadLastPlaybackMediaItem(this@PlayerService)
+                }
+                if (fallback != null) {
+                    queue = listOf(
+                        QueuedMediaItem(
+                            id = 1L,
+                            mediaItem = fallback.first,
+                            position = fallback.second
+                        )
+                    )
                 }
             }
             if (queue.isEmpty()) return@launch
@@ -852,6 +923,10 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
                 ?.let(::radioFromState)
 
             withContext(Dispatchers.Main) {
+                if (isReleased) return@withContext
+                // Avoid overwriting if user already started playing something else while loading
+                if (player.currentMediaItem != null && !autoPlayAfterRestore) return@withContext
+
                 runCatching {
                     player.setMediaItems(
                         /* mediaItems = */ queue.map { item ->
@@ -870,13 +945,36 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
                     )
                     player.prepare()
                     radio = restoredRadio
+                    mediaItemState.update { player.currentMediaItem }
 
-                    isNotificationStarted = true
-                    startForegroundService(this@PlayerService, intent<PlayerService>())
-                    startForeground()
+                    if (autoPlayAfterRestore) {
+                        player.play()
+                    } else {
+                        updateNotification()
+                    }
                 }
             }
         }
+    }
+
+    private fun resumePlaybackSafely() {
+        if (isReleased) return
+        val current = player.currentMediaItem
+        if (current == null) {
+            maybeRestorePlayerQueue(autoPlayAfterRestore = true)
+            return
+        }
+
+        if (player.playerError != null) {
+            NewPipeAudioMediaSourceFactory.invalidatePreloadedAudioResult(current.mediaId)
+            player.prepare()
+        } else if (player.playbackState == Player.STATE_IDLE) {
+            player.prepare()
+        } else if (player.playbackState == Player.STATE_ENDED) {
+            player.seekToDefaultPosition()
+            player.prepare()
+        }
+        player.play()
     }
 
     private fun maybeNormalizeVolume() {
@@ -1647,6 +1745,13 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         val player: ExoPlayer
             get() = this@PlayerService.player
 
+        val isAlive: Boolean
+            get() = !this@PlayerService.isReleased
+
+        fun resumeOrRestoreAndPlay() {
+            this@PlayerService.resumePlaybackSafely()
+        }
+
         val cache: Cache
             get() = this@PlayerService.cache
 
@@ -1989,7 +2094,7 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
             player.pause()
         }
         val play by action { _, _ ->
-            player.play()
+            resumePlaybackSafely()
         }
         val next by action { _, _ ->
             player.forceSeekToNext()
@@ -2011,7 +2116,49 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
     companion object {
         val activeBinder = kotlinx.coroutines.flow.MutableStateFlow<Binder?>(null)
 
+        private const val LAST_PLAYBACK_PREFS = "swaara_last_playback_state"
         private const val DEFAULT_CACHE_DIRECTORY = "exoplayer"
+
+        fun loadLastPlaybackMediaItem(context: Context): Pair<MediaItem, Long>? {
+            val prefs = context.getSharedPreferences(LAST_PLAYBACK_PREFS, Context.MODE_PRIVATE)
+            val mediaId = prefs.getString("media_id", null)?.takeIf { it.isNotBlank() }
+            if (mediaId != null) {
+                val title = prefs.getString("title", "") ?: ""
+                val artist = prefs.getString("artist", "") ?: ""
+                val artworkUri = prefs.getString("artwork_uri", "") ?: ""
+                val durationText = prefs.getString("duration_text", "")?.takeIf { it.isNotBlank() }
+                val isPodcast = prefs.getBoolean("is_podcast", false)
+                val pos = prefs.getLong("position_ms", 0L).coerceAtLeast(0L)
+
+                val item = MediaItem.Builder()
+                    .setMediaId(mediaId)
+                    .setUri(mediaId)
+                    .setCustomCacheKey(mediaId)
+                    .setMediaMetadata(
+                        androidx.media3.common.MediaMetadata.Builder()
+                            .setTitle(title.ifBlank { "Last Played Track" })
+                            .setArtist(artist.ifBlank { "Artist" })
+                            .setArtworkUri(if (artworkUri.isNotBlank()) Uri.parse(artworkUri) else null)
+                            .setExtras(
+                                app.a1swaara.core.ui.utils.SongBundleAccessor.bundle {
+                                    this.durationText = durationText
+                                    this.isFromPersistentQueue = true
+                                }.apply {
+                                    putBoolean("is_podcast", isPodcast)
+                                }
+                            )
+                            .build()
+                    )
+                    .build()
+                return item to pos
+            }
+
+            // Secondary fallback: queue entry in Room DB
+            val latestQueueSong = runCatching {
+                com.varshudev.a1swaara.Database.queue().firstOrNull()?.mediaItem
+            }.getOrNull()
+            return latestQueueSong?.let { it to 0L }
+        }
         private const val PLAYBACK_MIN_BUFFER_MS = 60_000
         private const val PLAYBACK_MAX_BUFFER_MS = 240_000
         private const val PLAYBACK_START_BUFFER_MS = 300

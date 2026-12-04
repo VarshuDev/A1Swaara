@@ -239,4 +239,98 @@ object SwaaraCloudConfig {
         }
         return list
     }
+
+    /**
+     * Authenticates a Google ID Token directly with Firebase Identity Toolkit (accounts:signInWithIdp).
+     * Used as primary sovereign fallback when Supabase is unreachable or unconfigured.
+     */
+    fun signInWithGoogleIdToken(googleIdToken: String): SupabaseSession? {
+        val url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$API_KEY"
+        val payload = JSONObject().apply {
+            put("postBody", "id_token=$googleIdToken&providerId=google.com")
+            put("requestUri", "http://localhost")
+            put("returnIdpCredential", true)
+            put("returnSecureToken", true)
+        }
+
+        val request = Request.Builder()
+            .url(url)
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: return null
+                if (!response.isSuccessful) {
+                    Log.e(TAG, "Firebase Google signInWithIdp failed [${response.code}]: $body")
+                    return null
+                }
+                val json = JSONObject(body)
+                val uid = json.optString("localId").takeIf { it.isNotBlank() } ?: return null
+                val idToken = json.optString("idToken").takeIf { it.isNotBlank() } ?: return null
+                val refreshToken = json.optString("refreshToken", "")
+                val expiresIn = json.optString("expiresIn", "3600").toLongOrNull() ?: 3600L
+                val email = json.optString("email").takeIf { it.isNotBlank() && it != "null" }
+                val displayName = json.optString("displayName").takeIf { it.isNotBlank() && it != "null" }
+                    ?: json.optString("fullName").takeIf { it.isNotBlank() && it != "null" }
+                    ?: email?.substringBefore('@')
+                    ?: "Swaara Listener"
+                val avatarUrl = json.optString("photoUrl").takeIf { it.isNotBlank() && it != "null" }
+
+                SupabaseSession(
+                    accessToken = idToken,
+                    refreshToken = refreshToken,
+                    expiresIn = expiresIn,
+                    user = SupabaseUser(
+                        id = uid,
+                        email = email,
+                        displayName = displayName,
+                        avatarUrl = avatarUrl
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during Firebase Google signInWithIdp", e)
+            null
+        }
+    }
+
+    /**
+     * Exchanges a Firebase refresh token for a fresh ID token via Secure Token API.
+     */
+    fun refreshFirebaseSession(refreshToken: String, existingUser: SupabaseUser): SupabaseSession? {
+        val url = "https://securetoken.googleapis.com/v1/token?key=$API_KEY"
+        val bodyStr = "grant_type=refresh_token&refresh_token=${java.net.URLEncoder.encode(refreshToken, "UTF-8")}"
+        val formBody = bodyStr.toRequestBody("application/x-www-form-urlencoded".toMediaType())
+
+        val request = Request.Builder()
+            .url(url)
+            .post(formBody)
+            .build()
+
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: return null
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "Firebase token refresh failed [${response.code}]: $body")
+                    return null
+                }
+                val json = JSONObject(body)
+                val accessToken = json.optString("id_token").takeIf { it.isNotBlank() } ?: return null
+                val newRefresh = json.optString("refresh_token", refreshToken)
+                val expiresIn = json.optString("expires_in", "3600").toLongOrNull() ?: 3600L
+                val uid = json.optString("user_id").takeIf { it.isNotBlank() } ?: existingUser.id
+
+                SupabaseSession(
+                    accessToken = accessToken,
+                    refreshToken = newRefresh,
+                    expiresIn = expiresIn,
+                    user = existingUser.copy(id = uid)
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Error refreshing Firebase token", e)
+            null
+        }
+    }
 }
