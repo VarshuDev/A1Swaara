@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Features — A1 Swaara · 320 kbps, lyrics, EQ, offline, Jam</title>
+<meta name="description" content="Every A1 Swaara feature explained: 320 kbps studio streaming, word-synced karaoke lyrics, 10-band equalizer, offline downloads, Jam rooms, podcasts and playlist import." />
+<meta name="theme-color" content="#050507" />
+<link rel="icon" type="image/png" href="/assets/icon.png" />
+<link rel="canonical" href="https://a1swaara.devs.li/features" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<!-- @NAV -->
+<header class="nav">
+  <a class="nav-brand" href="/" aria-label="A1 Swaara — home">
+    <img src="/assets/icon.png" alt="" width="26" height="26" /><span>A1 SWAARA</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/features">Features</a>
+    <a href="/install">Install</a>
+    <a href="/releases">Releases</a>
+    <a href="/faq">FAQ</a>
+    <a href="/specs">Specs</a>
+  </nav>
+  <a class="nav-cta" href="/download">Download</a>
+</header>
+<!-- /@NAV -->
+
+<div class="crumbbar"><div class="crumbbar-inner"><a href="/">A1 Swaara</a><span class="crumb-sep">/</span><b>Features</b></div></div>
+
+<main>
+  <header class="page-head">
+    <p class="page-kicker">Features</p>
+    <h1 class="page-title">Everything it does,<br>line by line.</h1>
+    <p class="page-lede">No brochure-speak. Each feature below is real, shippable, and running in <span data-live="ver">v1.0.7</span> — some of them you can play with right on this page.</p>
+  </header>
+
+  <div class="sub">
+
+    <!-- SOUND -->
+    <section class="feat-block" id="sound">
+      <div class="feat-copy">
+        <h2>320 kbps studio sound</h2>
+        <p>Direct streams from the InnerTube graph at up to 320 kilobits per second — effectively CD quality — decoded in 32-bit floating point and passed to your speakers or DAC untouched.</p>
+        <ul>
+          <li>Quality modes: 320 Ultra HQ · 192 High · 128 Data Saver</li>
+          <li>HTTP/3 (QUIC) transport — flaky networks stall less</li>
+          <li>240-second lookahead buffer — nothing skips mid-song</li>
+          <li>Native background playback — screen can sleep, music can’t stop</li>
+        </ul>
+      </div>
+      <div class="eq-panel" style="text-align:left">
+        <div class="sound-stats" style="margin:0;justify-content:flex-start;gap:1.2rem">
+          <div class="stat" style="border:0;padding:0"><b>320</b><span>kbps max<br>stream</span></div>
+          <div class="stat" style="border:0;padding:0"><b>240<i>s</i></b><span>lookahead<br>buffer</span></div>
+          <div class="stat" style="border:0;padding:0"><b>0</b><span>ads, ever</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LYRICS -->
+    <section class="feat-block flip" id="lyrics">
+      <div class="feat-copy">
+        <h2>Karaoke lyrics, on the beat</h2>
+        <p>Timestamped lyrics travel inside the track. Every line illuminates exactly when it’s sung — pause, seek, replay, and the words never lose their place. Live recreation:</p>
+      </div>
+      <div class="karaoke-panel" style="margin:0;max-width:none">
+        <div class="karaoke-meta"><span>NOW SINGING</span><span id="karaokeTime">0:00 / 0:24</span></div>
+        <div class="karaoke-progress"><div class="karaoke-bar" id="karaokeBar"></div></div>
+        <p class="karaoke-line" id="karaokeLine"></p>
+        <p class="karaoke-caption">Line-synced · word-highlighted · auto-scrolling</p>
+      </div>
+    </section>
+
+    <!-- EQUALIZER -->
+    <section class="feat-block" id="equalizer">
+      <div class="feat-copy">
+        <h2>A ten-band studio equalizer</h2>
+        <p>Real parametric control from sub-bass to air, with Boom sub-bass enhancement and 3D spatial imaging for headphones. Tap a curve — it applies instantly:</p>
+      </div>
+      <div class="eq-panel" style="max-width:none;margin:0">
+        <div class="eq-demo" id="eqDemo" aria-hidden="true"></div>
+        <div class="eq-presets" role="group" aria-label="Equalizer presets">
+          <button class="eq-preset" data-preset="flat" aria-pressed="false">Flat</button>
+          <button class="eq-preset" data-preset="bass" aria-pressed="true">Bass boost</button>
+          <button class="eq-preset" data-preset="vocal" aria-pressed="false">Vocal</button>
+          <button class="eq-preset" data-preset="treble" aria-pressed="false">Air</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- OFFLINE -->
+    <section class="feat-block flip" id="offline">
+      <div class="feat-copy">
+        <h2>Offline, for real</h2>
+        <p>Explicit downloads stay on your phone permanently — the playback cache is separate, temporary and auto-purged. Choose what stays; the desert, the dive, the 2,000-foot tunnel — music continues.</p>
+      </div>
+      <div class="offline-panel" style="margin:0;max-width:none">
+        <button class="plane-toggle" id="planeToggle" aria-pressed="false"><span id="planeLabel">INTERNET — ON</span><span class="pill" aria-hidden="true"></span></button>
+        <p class="plane-caption" id="planeCaption">Connected to InnerTube</p>
+        <div class="offline-track"><b>Gehra Hua</b><span>SAVED · 4.2 MB · 320 kbps</span><em class="eq-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></em></div>
+        <div class="offline-track"><b>Tum Hi Ho</b><span>SAVED · 5.1 MB · 320 kbps</span><em class="eq-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></em></div>
+      </div>
+    </section>
+
+    <!-- JAM -->
+    <section class="feat-block" id="jam">
+      <div class="feat-copy">
+        <h2>Jam rooms</h2>
+        <p>One room, one queue, one heartbeat. A four-letter token syncs everyone frame-locked within milliseconds — across cities, across networks. The host conducts; guests follow the chorus in perfect time.</p>
+        <ul><li>Host-authoritative play, pause and seek</li><li>Shared queue — anyone can add the next track</li><li>In-room chat and reactions</li></ul>
+      </div>
+      <div class="jam-panel" style="margin:0">
+        <div class="jam-phone"><b class="jam-who">HOST — YOU</b><span class="jam-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="jam-token">K7Q2</span></div>
+        <div class="jam-mid"><svg width="84" height="22" viewBox="0 0 84 22" fill="none" aria-hidden="true"><path d="M2 11c6-9 10 9 16 0s10-9 16 0 10 9 16 0 10-9 16 0 9-7 16 0" stroke="#FF3D55" stroke-width="2" stroke-linecap="round" stroke-dasharray="240" stroke-dashoffset="240" class="wave-path"/></svg><span class="jam-sync">IN SYNC · 0 MS</span></div>
+        <div class="jam-phone"><b class="jam-who">PRIYA — 2G</b><span class="jam-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="jam-token">K7Q2</span></div>
+      </div>
+    </section>
+
+    <!-- MORE -->
+    <section class="feat-block flip" id="more">
+      <div class="feat-copy">
+        <h2>And the rest of the shelf</h2>
+        <p>Everything below ships in the same <span data-live="size-label">12.96 MB</span> file:</p>
+        <ul>
+          <li><b>Podcasts hub</b> — search, subscribe, download any episode</li>
+          <li><b>One-click import</b> — Spotify, YouTube Music or CSV playlists, no passwords, no OAuth</li>
+          <li><b>Story Studio</b> — 9:16 share cards with live waveforms for Instagram &amp; WhatsApp</li>
+          <li><b>Ten languages of discovery</b> — Kannada, Hindi, English, Punjabi, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati</li>
+          <li><b>Windows PC companion</b> — same Jam rooms, 40-bar spectrum visualizer, keyboard shortcuts</li>
+          <li><b>Loop, repeat-one, sleep timer</b> — engineered like a player should be</li>
+          <li><b>Dedications &amp; Cloud Sync</b> — optional sign-in, only if you want it</li>
+        </ul>
+      </div>
+      <div class="price-zero" style="font-size:clamp(4rem,14vw,7rem);margin:0;text-align:center;background:none;-webkit-text-fill-color:#F5F5F7;color:#F5F5F7"><span data-live="size-num">12.96</span><span style="-webkit-text-fill-color:var(--red);font-size:.4em;vertical-align:1.2em"> MB</span></div>
+    </section>
+
+    <!-- ZERO ADS -->
+    <section class="feat-block" id="privacy" style="border-bottom:0">
+      <div class="feat-copy">
+        <h2>Zero ads. Zero trackers.</h2>
+        <p>No audio ads. No banners. No “sponsored” stations. No analytics SDKs. No ad identifier. Your listening history is a file in your phone’s private storage — nobody else’s spreadsheet. The only network traffic the app produces is the stream itself, the OTA version check, and Jam rooms when you explicitly join one.</p>
+        <p style="margin-top:.7rem"><a href="/privacy">Read the one-page privacy promise →</a></p>
+      </div>
+      <div class="price-zero" style="font-size:clamp(4rem,16vw,8rem);margin:0;text-align:center;background:none;-webkit-text-fill-color:#F5F5F7;color:#F5F5F7">0</div>
+    </section>
+
+  </div>
+
+  <div class="cta-band">
+    <h2>Convinced by the feature list?</h2>
+    <p>It’s all inside <span data-live="size-label">12.96 MB</span>. No trial, no card, no catch.</p>
+    <a class="btn-primary-lg download-cta" href="/download">Get A1 Swaara<small data-live="cta-sub-free">v1.0.7 · Free · Android 6.0+</small></a>
+  </div>
+</main>
+
+<!-- @FOOTER -->
+<footer class="footer">
+  <div class="footer-top">
+    <div class="footer-col footer-brand-col">
+      <a class="footer-brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34" /><span>A1 SWAARA</span></a>
+      <p>The music player that gives everything back — free, open source, and made with unreasonable care.</p>
+    </div>
+    <div class="footer-col"><p class="footer-col-title">PRODUCT</p><a href="/features#sound">Sound</a><a href="/features#lyrics">Karaoke lyrics</a><a href="/features#equalizer">Equalizer</a><a href="/features#offline">Offline</a><a href="/features#jam">Jam rooms</a></div>
+    <div class="footer-col"><p class="footer-col-title">GET IT</p><a href="/download">Download APK</a><a href="/install">Install guide</a><a href="/releases">Release archive</a><a href="https://swaara.devs.li" target="_blank" rel="noopener">Browser edition</a></div>
+    <div class="footer-col"><p class="footer-col-title">OPEN SOURCE</p><a href="https://github.com/VarshuDev/A1Swaara" target="_blank" rel="noopener">Source code</a><a href="https://github.com/VarshuDev/A1Swaara_apk" target="_blank" rel="noopener">Release hub</a><a href="https://github.com/VarshuDev/A1Swaara/blob/main/LICENSE" target="_blank" rel="noopener">GPLv3 License</a><a href="/privacy">Privacy</a><a href="/credits">Colophon</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span class="footer-mega" aria-hidden="true">A1 SWAARA</span>
+    <div class="footer-fine"><span>© Velorio Labs · Made by <a href="https://github.com/VarshuDev" target="_blank" rel="noopener">VarshuDev</a></span><span>Not affiliated with YouTube, Google or Spotify · Music streams courtesy of the InnerTube API</span></div>
+  </div>
+</footer>
+<div class="sticky-cta">
+  <img src="/assets/icon.png" alt="" width="34" height="34" />
+  <span class="sticky-cta-text"><b>A1 Swaara</b><small data-live="sticky-meta">v1.0.7 · Free · 12.96 MB</small></span>
+  <a class="sticky-cta-btn" href="/download">Get</a>
+</div>
+<!-- /@FOOTER -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

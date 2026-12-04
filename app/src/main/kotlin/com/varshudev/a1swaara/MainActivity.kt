@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity(), MonetColorsChangedListener {
     private val appContainer get() = applicationContext.appContainer
     private var shakeDetector: SwaaraShakeDetector? = null
     private var isBugReportSheetOpen by mutableStateOf(false)
+    private var isServiceBound = false
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -140,9 +141,11 @@ class MainActivity : ComponentActivity(), MonetColorsChangedListener {
         override fun onServiceDisconnected(name: ComponentName?) {
             vm.binder = null
             PlayerService.activeBinder.value = null
-            // Try to rebind, otherwise fail
-            unbindService(this)
-            bindService(intent<PlayerService>(), this, Context.BIND_AUTO_CREATE)
+            isServiceBound = false
+            runCatching { unbindService(this) }
+            runCatching {
+                isServiceBound = bindService(intent<PlayerService>(), this, Context.BIND_AUTO_CREATE)
+            }
         }
     }
 
@@ -161,10 +164,18 @@ class MainActivity : ComponentActivity(), MonetColorsChangedListener {
 
     override fun onStart() {
         super.onStart()
+        if (vm.binder?.isAlive != true) {
+            vm.binder = null
+            PlayerService.activeBinder.value = null
+        }
         try {
             startService(intent<PlayerService>())
         } catch (_: Exception) {}
-        bindService(intent<PlayerService>(), serviceConnection, Context.BIND_AUTO_CREATE)
+        if (!isServiceBound) {
+            isServiceBound = runCatching {
+                bindService(intent<PlayerService>(), serviceConnection, Context.BIND_AUTO_CREATE)
+            }.getOrDefault(false)
+        }
 
         lifecycleScope.launch(Dispatchers.IO) {
             com.varshudev.a1swaara.notifications.SwaaraNotificationStore.initialize(this@MainActivity)
@@ -459,7 +470,10 @@ class MainActivity : ComponentActivity(), MonetColorsChangedListener {
     }
 
     override fun onStop() {
-        unbindService(serviceConnection)
+        if (isServiceBound) {
+            runCatching { unbindService(serviceConnection) }
+            isServiceBound = false
+        }
         super.onStop()
     }
 

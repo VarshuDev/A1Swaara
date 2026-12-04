@@ -92,8 +92,10 @@ import com.varshudev.a1swaara.ui.screens.search.SwaaraSearchScreen
 import com.varshudev.a1swaara.ui.screens.settings.SwaaraSettingsScreen
 import com.varshudev.a1swaara.updater.SwaaraForceUpdateDialog
 import com.varshudev.a1swaara.updater.SwaaraUpdateManager
+import com.varshudev.a1swaara.service.PlayerService
 import com.varshudev.a1swaara.utils.forceSeekToNext
 import com.varshudev.a1swaara.utils.forceSeekToPrevious
+import com.varshudev.a1swaara.utils.playTrackWithService
 import com.varshudev.a1swaara.utils.shouldBePlaying
 import com.varshudev.a1swaara.utils.toast
 import kotlinx.coroutines.delay
@@ -153,13 +155,22 @@ fun SwaaraAppShell() {
                 }
             }
 
-            var currentMediaItem by remember { mutableStateOf(player?.currentMediaItem) }
-            var isPlaying by remember { mutableStateOf(player?.shouldBePlaying == true) }
-            var isLoading by remember { mutableStateOf(player?.playbackState == Player.STATE_BUFFERING) }
+            var currentMediaItem by remember(player) { mutableStateOf(player?.currentMediaItem) }
+            var isPlaying by remember(player) { mutableStateOf(player?.shouldBePlaying == true) }
+            var isLoading by remember(player) { mutableStateOf(player?.playbackState == Player.STATE_BUFFERING) }
             var progress by remember { mutableFloatStateOf(0f) }
+
+            val fallbackSnapshot = remember(context, player, currentMediaItem) {
+                if (currentMediaItem == null) PlayerService.loadLastPlaybackMediaItem(context) else null
+            }
+            val displayMediaItem = currentMediaItem ?: fallbackSnapshot?.first
 
             // Real-time track listener
             DisposableEffect(player) {
+                currentMediaItem = player?.currentMediaItem
+                isPlaying = player?.shouldBePlaying == true
+                isLoading = player?.playbackState == Player.STATE_BUFFERING
+
                 val listener = object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         currentMediaItem = mediaItem
@@ -414,14 +425,27 @@ fun SwaaraAppShell() {
                             bottomChromeHeightPx = coords.size.height
                         }
                 ) {
-                    if (currentMediaItem != null) {
+                    if (displayMediaItem != null) {
                         SwaaraMiniPlayer(
-                            mediaItem = currentMediaItem!!,
+                            mediaItem = displayMediaItem,
                             isPlaying = isPlaying,
                             isLoading = isLoading,
                             progress = progress,
                             onPlayPauseClick = {
-                                if (player?.shouldBePlaying == true) player.pause() else player?.play()
+                                if (player?.shouldBePlaying == true) {
+                                    player.pause()
+                                } else if (binder != null && binder.isAlive) {
+                                    binder.resumeOrRestoreAndPlay()
+                                } else {
+                                    playTrackWithService(
+                                        context = context,
+                                        binder = binder,
+                                        videoId = displayMediaItem.mediaId,
+                                        title = displayMediaItem.mediaMetadata.title?.toString() ?: "Last Played Track",
+                                        artist = displayMediaItem.mediaMetadata.artist?.toString(),
+                                        thumbnailUrl = displayMediaItem.mediaMetadata.artworkUri?.toString()
+                                    )
+                                }
                             },
                             onNextClick = { player?.forceSeekToNext() },
                             onPreviousClick = { player?.forceSeekToPrevious() },

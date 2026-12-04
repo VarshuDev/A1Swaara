@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Tech specs — A1 Swaara · Model SW-1</title>
+<meta name="description" content="Full technical specifications for A1 Swaara: audio pipeline, codecs, bitrates, storage, network, permissions, license — Model SW-1." />
+<meta name="theme-color" content="#0E0E12" />
+<link rel="icon" type="image/png" href="/assets/icon.png" />
+<link rel="canonical" href="https://a1swaara.devs.li/specs" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+<!-- @NAV -->
+<header class="nav">
+  <a class="nav-brand" href="/" aria-label="A1 Swaara — home">
+    <img src="/assets/icon.png" alt="" width="26" height="26" /><span>A1 SWAARA</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/features">Features</a>
+    <a href="/install">Install</a>
+    <a href="/releases">Releases</a>
+    <a href="/faq">FAQ</a>
+    <a href="/specs">Specs</a>
+  </nav>
+  <a class="nav-cta" href="/download">Download</a>
+</header>
+<!-- /@NAV -->
+
+<div class="crumbbar"><div class="crumbbar-inner"><a href="/">A1 Swaara</a><span class="crumb-sep">/</span><b>Tech specs</b></div></div>
+
+<main>
+  <header class="page-head">
+    <p class="page-kicker">Technical specifications</p>
+    <h1 class="page-title">A1 Swaara.<br>Model SW-1.</h1>
+    <p class="page-lede">One device, one file, twelve megabytes. Here is everything engineering put into it — and everything it deliberately cannot do.</p>
+  </header>
+
+  <div class="sub sub-narrow" style="max-width:940px">
+    <div class="specs-table" role="table" aria-label="Technical specifications">
+      <div class="specs-row" role="row"><span>Platform</span><b>Android 6.0 (Marshmallow, API 23) and later</b></div>
+      <div class="specs-row" role="row"><span>Package</span><b data-live="pkg-spec-full">A1_Swaara_v1.0.7.apk · R8-optimised release build · 12.96 MB (13,584,522 bytes)</b></div>
+      <div class="specs-row" role="row"><span>Architecture</span><b>Kotlin · Jetpack Compose (Material 3) · AndroidX Media3 ExoPlayer · Coroutines</b></div>
+      <div class="specs-row" role="row"><span>Audio pipeline</span><b>Opus / AAC direct streams · 32-bit floating-point PCM · Media3 AudioTrack · HTTP/3 (QUIC)</b></div>
+      <div class="specs-row" role="row"><span>Lookahead buffer</span><b>240 seconds — signal drops never interrupt playback</b></div>
+      <div class="specs-row" role="row"><span>Bitrates</span><b>320 kbps Ultra HQ · 192 kbps High · 128 kbps Data Saver</b></div>
+      <div class="specs-row" role="row"><span>Processing</span><b>10-band parametric EQ (+12 dB sub-harmonic bass) · 3D spatial imaging · Boom engine</b></div>
+      <div class="specs-row" role="row"><span>Equalizer range</span><b>31 Hz – 16 kHz across ten bands, ±12 dB per band</b></div>
+      <div class="specs-row" role="row"><span>Storage</span><b>Room (SQLite) — playlists, history, queue state. Explicit downloads persist; playback cache is temporary and self-purging</b></div>
+      <div class="specs-row" role="row"><span>Network</span><b>InnerTube over HTTP/3 · zero analytics hosts · zero telemetry sockets · direct CDN fetch</b></div>
+      <div class="specs-row" role="row"><span>Lyrics</span><b>Timestamped line-sync with word-level highlight; source resolution per segment</b></div>
+      <div class="specs-row" role="row"><span>Sync — Jam</span><b>Realtime rooms over Supabase channels · host-authoritative transport · millisecond drift correction</b></div>
+      <div class="specs-row" role="row"><span>Permissions</span><b>INTERNET · READ_MEDIA_AUDIO (or legacy storage) · FOREGROUND_SERVICE · POST_NOTIFICATIONS</b></div>
+      <div class="specs-row" role="row"><span>Not requested</span><b>Location · Contacts · SMS · Camera · Microphone (except visualiser capture is never recorded) · Call log</b></div>
+      <div class="specs-row" role="row"><span>License</span><b>GNU General Public License v3.0 — every line inspectable</b></div>
+      <div class="specs-row" role="row"><span>Updates</span><b>OTA via signed <code>version.json</code> · in-app prompt · sideload-safe upgrades</b></div>
+      <div class="specs-row" role="row"><span data-live="sha-label">SHA-256 (v1.0.7)</span><b class="mono"><span id="shaText">3649292b829619d7742f15626a0453d278226a92e75d4bd7ddebd7678c5d5f8a</span> <button class="copy-btn" id="copySha" type="button">Copy</button></b></div>
+      <div class="specs-row" role="row"><span>Developer</span><b>VarshuDev · Velorio Labs</b></div>
+      <div class="specs-row" role="row"><span>Source</span><b><a href="https://github.com/VarshuDev/A1Swaara" style="color:#FF8FA3">github.com/VarshuDev/A1Swaara</a></b></div>
+    </div>
+
+    <h2 style="font-family:Georgia,serif;font-size:1.5rem;margin:2.2rem 0 .6rem;color:var(--white)">What A1 Swaara cannot do</h2>
+    <ul style="margin-left:1.2rem;color:var(--white-dim);line-height:1.7">
+      <li>Read your messages, contacts, photos or call log — the permissions were never requested.</li>
+      <li>Track you across apps or the web — there is no advertising identifier at all.</li>
+      <li>Send your listening history anywhere — it exists only in this app's private storage.</li>
+      <li>Show you an ad — there is no ad SDK, no ad network, no inventory to fill.</li>
+      <li>Charge you — GPLv3 source means every build is inspectable before it runs.</li>
+    </ul>
+
+    <p style="margin-top:1.6rem;font-size:.85rem;color:var(--white-dim)">Want the privacy promise in one page? <a href="/privacy" style="color:#FF8FA3">Read /privacy →</a></p>
+  </div>
+</main>
+
+<!-- @FOOTER -->
+<footer class="footer">
+  <div class="footer-top">
+    <div class="footer-col footer-brand-col">
+      <a class="footer-brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34" /><span>A1 SWAARA</span></a>
+      <p>The music player that gives everything back — free, open source, and made with unreasonable care.</p>
+    </div>
+    <div class="footer-col"><p class="footer-col-title">PRODUCT</p><a href="/features#sound">Sound</a><a href="/features#lyrics">Karaoke lyrics</a><a href="/features#equalizer">Equalizer</a><a href="/features#offline">Offline</a><a href="/features#jam">Jam rooms</a></div>
+    <div class="footer-col"><p class="footer-col-title">GET IT</p><a href="/download">Download APK</a><a href="/install">Install guide</a><a href="/releases">Release archive</a><a href="https://swaara.devs.li" target="_blank" rel="noopener">Browser edition</a></div>
+    <div class="footer-col"><p class="footer-col-title">OPEN SOURCE</p><a href="https://github.com/VarshuDev/A1Swaara" target="_blank" rel="noopener">Source code</a><a href="https://github.com/VarshuDev/A1Swaara_apk" target="_blank" rel="noopener">Release hub</a><a href="https://github.com/VarshuDev/A1Swaara/blob/main/LICENSE" target="_blank" rel="noopener">GPLv3 License</a><a href="/privacy">Privacy</a><a href="/credits">Colophon</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span class="footer-mega" aria-hidden="true">A1 SWAARA</span>
+    <div class="footer-fine"><span>© Velorio Labs · Made by <a href="https://github.com/VarshuDev" target="_blank" rel="noopener">VarshuDev</a></span><span>Not affiliated with YouTube, Google or Spotify · Music streams courtesy of the InnerTube API</span></div>
+  </div>
+</footer>
+<div class="sticky-cta">
+  <img src="/assets/icon.png" alt="" width="34" height="34" />
+  <span class="sticky-cta-text"><b>A1 Swaara</b><small data-live="sticky-meta">v1.0.7 · Free · 12.96 MB</small></span>
+  <a class="sticky-cta-btn" href="/download">Get</a>
+</div>
+<!-- /@FOOTER -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>A1 Swaara — Music, given back · Free music player for Android</title>
+<meta name="description" content="Meet A1 Swaara. Studio-grade 320 kbps streaming, synchronized karaoke lyrics, a ten-band equalizer and offline downloads — free forever, open source, no account. For Android." />
+<meta name="theme-color" content="#050507" />
+<link rel="icon" type="image/png" href="/assets/icon.png" />
+<link rel="apple-touch-icon" href="/assets/icon.png" />
+<meta property="og:title" content="A1 Swaara — Music, given back." />
+<meta property="og:description" content="Studio-grade sound. Synced karaoke lyrics. Ten-band EQ. Offline downloads. Zero ads, zero account, zero cost. Open source." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://a1swaara.devs.li/" />
+<meta property="og:image" content="https://a1swaara.devs.li/assets/icon.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="A1 Swaara — Music, given back." />
+<meta name="twitter:description" content="Free, open-source, studio-quality Android music player. No ads. No account. No cost." />
+<meta name="twitter:image" content="https://a1swaara.devs.li/assets/icon.png" />
+<link rel="canonical" href="https://a1swaara.devs.li/" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+
+<!-- ══════════ NAV ══════════ -->
+<!-- @NAV -->
+<header class="nav">
+  <a class="nav-brand" href="/" aria-label="A1 Swaara — home">
+    <img src="/assets/icon.png" alt="" width="26" height="26" /><span>A1 SWAARA</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/features">Features</a>
+    <a href="/install">Install</a>
+    <a href="/releases">Releases</a>
+    <a href="/faq">FAQ</a>
+    <a href="/specs">Specs</a>
+  </nav>
+  <a class="nav-cta" href="/download">Download</a>
+</header>
+<!-- /@NAV -->
+
+<main id="top">
+
+<!-- ══════════ HERO ══════════ -->
+<section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-noise" aria-hidden="true"></div>
+  <p class="hero-kicker reveal"><span class="hero-dot"></span>NOW AVAILABLE · ANDROID 6.0+</p>
+  <h1 class="hero-title reveal" style="--d:.08s">Music,<br>given back.</h1>
+  <p class="hero-sub reveal" style="--d:.16s">Studio-grade streaming. Synced karaoke lyrics. A ten-band equalizer. Offline downloads. Zero ads, zero account, zero cost — free forever, in the open.</p>
+  <div class="hero-cta reveal" style="--d:.24s">
+    <a class="btn-primary-lg download-cta" href="https://github.com/VarshuDev/A1Swaara_apk/raw/main/A1_Swaara_v1.0.7.apk" data-version="v1.0.7" data-live="apk-href">Download for Android<small data-live="hero-sub">v1.0.7 · 12.96 MB · APK</small></a>
+    <a class="btn-ghost-lg" href="#sound">Explore the app<small>Three minutes of your life</small></a>
+  </div>
+  <p class="hero-fine reveal" style="--d:.32s">Free · GPLv3 open source · No Play Store required · <a href="https://swaara.devs.li" target="_blank" rel="noopener">Prefer the browser? Try swaara.devs.li →</a></p>
+
+  <!-- The product itself -->
+  <div class="stage reveal" style="--d:.2s" aria-hidden="false">
+    <div class="stage-halo" aria-hidden="true"></div>
+    <div class="stage-phone" role="img" aria-label="A1 Swaara playing a song, showing karaoke lyrics and an equalizer">
+      <div class="stage-screen">
+        <div class="stage-status"><span>9:41</span><span class="stage-5g">5G</span></div>
+        <div class="stage-album"><img src="/assets/icon.png" alt="" /></div>
+        <div class="stage-track"><b>Gehra Hua</b><span>Shashwat Sachdev · 320 kbps</span></div>
+        <p class="stage-lyric"><span class="sung">the rain washes over</span> the boulevard of dreams</p>
+        <div class="stage-eq" aria-hidden="true"><i style="--h:42%"></i><i style="--h:78%"></i><i style="--h:100%"></i><i style="--h:58%"></i><i style="--h:92%"></i><i style="--h:66%"></i><i style="--h:38%"></i><i style="--h:84%"></i><i style="--h:50%"></i><i style="--h:74%"></i><i style="--h:44%"></i></div>
+        <div class="stage-progress"><i></i></div>
+        <div class="stage-controls"><svg viewBox="0 0 24 24"><path d="M6 5l14 7-14 7z" fill="currentColor"/></svg></div>
+      </div>
+      <div class="stage-button"></div>
+    </div>
+  </div>
+
+  <div class="hero-scroll-cue" aria-hidden="true"><span></span>SCROLL</div>
+</section>
+
+<!-- ══════════ SPEC TICKER ══════════ -->
+<div class="ticker" aria-hidden="true"><div class="ticker-track" id="tickerTrack">
+  <span>320 KBPS OPUS &amp; AAC</span><i>·</i><span>10-BAND EQUALIZER</span><i>·</i><span>240-SECOND LOOKAHEAD BUFFER</span><i>·</i><span>ZERO ADS. ZERO ACCOUNTS.</span><i>·</i><span>GPL-3.0 OPEN SOURCE</span><i>·</i><span>OFFLINE DOWNLOADS</span><i>·</i><span>REALTIME JAM ROOMS</span><i>·</i>
+</div></div>
+
+<!-- ══════════ SOUND · 01 ══════════ -->
+<section class="story story-dark" id="sound">
+  <p class="story-index">01 — SOUND</p>
+  <h2 class="story-headline">320 <span class="red-grad">kbps</span> of<br>unfiltered sound.</h2>
+  <p class="story-lede">Direct InnerTube streams at up to 320 kilobits per second, decoded in 32-bit floating point and handed to your DAC or speakers untouched. No resampling to MP3 for convenience. No “audio” that’s secretly a telephone call.</p>
+  <div class="sound-stats">
+    <div class="stat"><b>320</b><span>kbps max<br>stream rate</span></div>
+    <div class="stat"><b>240<i>s</i></b><span>lookahead buffer —<br>tunnels don’t skip</span></div>
+    <div class="stat"><b>32<i>bit</i></b><span>floating-point<br>PCM output</span></div>
+    <div class="stat"><b>0</b><span>advertisements,<br>ever, period</span></div>
+  </div>
+  <div class="sound-wave" aria-hidden="true"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path id="wavePath" d="M0,60 C60,20 90,95 150,60 C210,25 240,90 300,60 C360,30 390,95 450,60 C510,25 540,90 600,60 C660,20 690,95 750,60 C810,30 840,90 900,60 C960,25 990,95 1050,60 C1110,30 1140,85 1200,60" fill="none" stroke="url(#waveGrad)" stroke-width="2.5"/><defs><linearGradient id="waveGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF3D55"/><stop offset=".5" stop-color="#FA243C"/><stop offset="1" stop-color="#FF8FA3"/></linearGradient></defs></svg></div>
+</section>
+
+<!-- ══════════ LYRICS · 02 ══════════ -->
+<section class="story story-light" id="lyrics">
+  <p class="story-index">02 — LYRICS</p>
+  <h2 class="story-headline dark">Every word,<br>exactly on the beat.</h2>
+  <p class="story-lede dark">Timestamped karaoke lyrics travel with the track — each word igniting precisely when it’s sung, line after line, verse after verse. A live recreation, running right now in your browser:</p>
+  <div class="karaoke-panel">
+    <div class="karaoke-meta"><span>NOW SINGING</span><span id="karaokeTime">0:00 / 0:24</span></div>
+    <div class="karaoke-progress"><div class="karaoke-bar" id="karaokeBar"></div></div>
+    <p class="karaoke-line" id="karaokeLine"></p>
+    <p class="karaoke-caption">Line-synced and word-highlighted · tap any line to jump there</p>
+  </div>
+</section>
+
+<!-- ══════════ EQUALIZER · 03 ══════════ -->
+<section class="story story-dark" id="equalizer">
+  <p class="story-index">03 — EQUALIZER</p>
+  <h2 class="story-headline">Ten bands.<br>Your ears decide.</h2>
+  <p class="story-lede">A parametric ten-band EQ with sub-bass enhancement and 3D spatial imaging — rendered here live. Choose a curve; the hardware follows.</p>
+  <div class="eq-panel">
+    <div class="eq-demo" id="eqDemo" aria-hidden="true"></div>
+    <div class="eq-presets" role="group" aria-label="Equalizer presets">
+      <button class="eq-preset" data-preset="flat" aria-pressed="false">Flat</button>
+      <button class="eq-preset" data-preset="bass" aria-pressed="true">Bass boost</button>
+      <button class="eq-preset" data-preset="vocal" aria-pressed="false">Vocal</button>
+      <button class="eq-preset" data-preset="treble" aria-pressed="false">Air</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ OFFLINE · 04 ══════════ -->
+<section class="story story-light" id="offline">
+  <p class="story-index">04 — OFFLINE</p>
+  <h2 class="story-headline dark">No signal.<br>No silence.</h2>
+  <p class="story-lede dark">Download once and the song lives on your phone — not rented, not synced-to-delete, not a “cache” that evaporates. Flip the switch and watch the connection matter disappear:</p>
+  <div class="offline-panel">
+    <button class="plane-toggle" id="planeToggle" aria-pressed="false"><span id="planeLabel">INTERNET — ON</span><span class="pill" aria-hidden="true"></span></button>
+    <p class="plane-caption" id="planeCaption">Connected to InnerTube</p>
+    <div class="offline-track"><b>Gehra Hua</b><span>SAVED · 4.2 MB · 320 kbps</span><em class="eq-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></em></div>
+    <div class="offline-track"><b>Tum Hi Ho</b><span>SAVED · 5.1 MB · 320 kbps</span><em class="eq-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></em></div>
+  </div>
+</section>
+
+<!-- ══════════ JAM · 05 ══════════ -->
+<section class="story story-dark" id="jam">
+  <p class="story-index">05 — JAM</p>
+  <h2 class="story-headline">Same song.<br>Same second.</h2>
+  <p class="story-lede">One room. One queue. One frame-locked heartbeat. Share a four-letter Jam token and everyone — across cities, across networks — hears the chorus at precisely the same moment. The host conducts; the room follows.</p>
+  <div class="jam-panel" aria-hidden="true">
+    <div class="jam-phone"><span class="jam-who">HOST — YOU</span><span class="jam-bars"><i></i><i></i><i></i><i></i><i></i></span><span class="jam-token">K7Q2</span></div>
+    <div class="jam-mid"><svg width="84" height="22" viewBox="0 0 84 22" fill="none"><path d="M2 11c6-9 10 9 16 0s10-9 16 0 10 9 16 0 10-9 16 0 9-7 16 0" stroke="#FF3D55" stroke-width="2" stroke-linecap="round" stroke-dasharray="240" stroke-dashoffset="240" class="wave-path"/></svg><span class="jam-sync">IN SYNC · 0 MS</span></div>
+    <div class="jam-phone"><span class="jam-who">PRIYA — 2G NETWORK</span><span class="jam-bars"><i></i><i></i><i></i><i></i><i></i></span><span class="jam-token">K7Q2</span></div>
+  </div>
+</section>
+
+<!-- ══════════ PRICE · 06 ══════════ -->
+<section class="story story-light story-price" id="price">
+  <p class="story-index dark">06 — PRICE</p>
+  <p class="price-zero">₹0</p>
+  <p class="price-sub">Forever. No account. No trial period. No “premium tier”. No card required — because none exists to require.</p>
+  <div class="price-grid">
+    <div><b>That’s not a typo.</b><span>A1 Swaara is GPLv3 free software. The whole app — every feature on this page — is yours, today and permanently.</span></div>
+    <div><b>That’s not a hook.</b><span>There is no free month after which anything starts charging. It will never charge. The code is public; the promise is enforceable.</span></div>
+    <div><b>That’s not a loan.</b><span>No “free until we find investors”. There are no investors. There is just a developer who thinks music shouldn’t be rented.</span></div>
+  </div>
+  <a class="btn-primary-lg download-cta" href="https://github.com/VarshuDev/A1Swaara_apk/raw/main/A1_Swaara_v1.0.7.apk" data-version="v1.0.7" data-live="apk-href">Get A1 Swaara — free<small data-live="cta-sub-android">v1.0.7 · Android 6.0+ · 12.96 MB</small></a>
+</section>
+
+<!-- ══════════ TECH SPECS ══════════ -->
+<section class="story story-specs" id="specs">
+  <p class="story-index">TECHNICAL SPECIFICATIONS</p>
+  <h2 class="story-headline specs-title">A1 Swaara.<br>Model SW-1.</h2>
+  <div class="specs-table" role="table" aria-label="Technical specifications">
+    <div class="specs-row" role="row"><span>Platform</span><b>Android 6.0 (Marshmallow) and later</b></div>
+    <div class="specs-row" role="row"><span>Package</span><b data-live="pkg-spec">A1_Swaara_v1.0.7.apk · R8-optimised · 12.96 MB</b></div>
+    <div class="specs-row" role="row"><span>Architecture</span><b>Kotlin · Jetpack Compose · AndroidX Media3 (ExoPlayer)</b></div>
+    <div class="specs-row" role="row"><span>Audio pipeline</span><b>OPUS / AAC direct streams · 32-bit float PCM · 240 s lookahead buffer</b></div>
+    <div class="specs-row" role="row"><span>Bitrates</span><b>320 kbps Ultra HQ · 192 kbps High · 128 kbps Data Saver</b></div>
+    <div class="specs-row" role="row"><span>Processing</span><b>10-band parametric EQ · Boom sub-bass · 3D spatial imaging</b></div>
+    <div class="specs-row" role="row"><span>Storage</span><b>Room (SQLite) · playlists &amp; history on-device · explicit downloads persistent</b></div>
+    <div class="specs-row" role="row"><span>Network</span><b>HTTP/3 (QUIC) · zero analytics · zero telemetry SDKs</b></div>
+    <div class="specs-row" role="row"><span>License</span><b>GNU General Public License v3.0 — source is public</b></div>
+    <div class="specs-row" role="row"><span>Updates</span><b>OTA via signed version.json · in-app prompt · sideload-safe</b></div>
+    <div class="specs-row" role="row"><span data-live="sha-label">SHA-256 (v1.0.7)</span><b class="mono"><span data-live="sha-short">3649292b…78c5d5f8a</span> <button class="copy-btn" id="copySha" type="button">Copy</button></b></div>
+    <div class="specs-row" role="row"><span>Developer</span><b>VarshuDev · Velorio Labs</b></div>
+  </div>
+</section>
+
+<!-- ══════════ INSTALL ══════════ -->
+<section class="story story-light" id="install">
+  <p class="story-index dark">GETTING STARTED</p>
+  <h2 class="story-headline dark">Three minutes.<br>Five taps.</h2>
+  <ol class="steps">
+    <li><b>1</b><div><h3>Download</h3><p>Tap any download button here. <code data-live="apk-name">A1_Swaara_v1.0.7.apk</code> arrives straight from the project’s public GitHub.</p></div></li>
+    <li><b>2</b><div><h3>Open</h3><p>Notification shade → tap the download. Or Files → Downloads → <code data-live="apk-name">A1_Swaara_v1.0.7.apk</code>.</p></div></li>
+    <li><b>3</b><div><h3>Allow once</h3><p>Android asks first time only: <b>Settings → Allow from this source</b>. Chrome warning? Tap <b>Keep</b> — see FAQ.</p></div></li>
+    <li><b>4</b><div><h3>Install</h3><p>Play Protect asking “Install anyway?” → <b>Install anyway</b>. Only storage access is requested.</p></div></li>
+    <li><b>5</b><div><h3>Press play</h3><p>Red A in your app drawer. Search any song. Done.</p></div></li>
+  </ol>
+  <p class="install-verify">Verify the file first? SHA-256: <code id="shaText">3649292b829619d7742f15626a0453d278226a92e75d4bd7ddebd7678c5d5f8a</code> — <code data-live="sha-cmd-unix">sha256sum A1_Swaara_v1.0.7.apk</code></p>
+</section>
+
+<!-- ══════════ RELEASES ══════════ -->
+<section class="story story-specs" id="releases">
+  <p class="story-index">RELEASE ARCHIVE</p>
+  <h2 class="story-headline specs-title">Every build.<br>Kept forever.</h2>
+  <div class="release-table-wrap">
+    <table class="release-table">
+      <thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Size</th><th scope="col">Notes</th><th scope="col">Get</th></tr></thead>
+      <tbody id="timeline"></tbody>
+    </table>
+  </div>
+  <div class="release-cards" id="releaseCards"></div>
+</section>
+
+<!-- ══════════ FAQ ══════════ -->
+<section class="story story-light story-faq" id="faq">
+  <p class="story-index dark">QUESTIONS</p>
+  <h2 class="story-headline dark">Fair questions.<br>Straight answers.</h2>
+  <div class="faq-list" id="faqList"></div>
+</section>
+
+</main>
+
+<!-- ══════════ FOOTER ══════════ -->
+<!-- @FOOTER -->
+<footer class="footer">
+  <div class="footer-top">
+    <div class="footer-col footer-brand-col">
+      <a class="footer-brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34" /><span>A1 SWAARA</span></a>
+      <p>The music player that gives everything back — free, open source, and made with unreasonable care.</p>
+    </div>
+    <div class="footer-col"><p class="footer-col-title">PRODUCT</p><a href="/features#sound">Sound</a><a href="/features#lyrics">Karaoke lyrics</a><a href="/features#equalizer">Equalizer</a><a href="/features#offline">Offline</a><a href="/features#jam">Jam rooms</a></div>
+    <div class="footer-col"><p class="footer-col-title">GET IT</p><a href="/download">Download APK</a><a href="/install">Install guide</a><a href="/releases">Release archive</a><a href="https://swaara.devs.li" target="_blank" rel="noopener">Browser edition</a></div>
+    <div class="footer-col"><p class="footer-col-title">OPEN SOURCE</p><a href="https://github.com/VarshuDev/A1Swaara" target="_blank" rel="noopener">Source code</a><a href="https://github.com/VarshuDev/A1Swaara_apk" target="_blank" rel="noopener">Release hub</a><a href="https://github.com/VarshuDev/A1Swaara/blob/main/LICENSE" target="_blank" rel="noopener">GPLv3 License</a><a href="/privacy">Privacy</a><a href="/credits">Colophon</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span class="footer-mega" aria-hidden="true">A1 SWAARA</span>
+    <div class="footer-fine"><span>© Velorio Labs · Made by <a href="https://github.com/VarshuDev" target="_blank" rel="noopener">VarshuDev</a></span><span>Not affiliated with YouTube, Google or Spotify · Music streams courtesy of the InnerTube API</span></div>
+  </div>
+</footer>
+<div class="sticky-cta">
+  <img src="/assets/icon.png" alt="" width="34" height="34" />
+  <span class="sticky-cta-text"><b>A1 Swaara</b><small data-live="sticky-meta">v1.0.7 · Free · 12.96 MB</small></span>
+  <a class="sticky-cta-btn" href="/download">Get</a>
+</div>
+<!-- /@FOOTER -->
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/js/app.js" defer></script>
+</body>
+</html>

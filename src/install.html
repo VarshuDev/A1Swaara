@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Install A1 Swaara — Free APK setup guide for Android</title>
+<meta name="description" content="How to install the A1 Swaara APK on any Android 6.0+ phone: download, allow installs, Play Protect, verify with SHA-256 — plus fixes for common problems." />
+<meta name="theme-color" content="#F5F5F7" />
+<link rel="icon" type="image/png" href="/assets/icon.png" />
+<link rel="canonical" href="https://a1swaara.devs.li/install" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="light-section">
+<!-- @NAV -->
+<header class="nav">
+  <a class="nav-brand" href="/" aria-label="A1 Swaara — home">
+    <img src="/assets/icon.png" alt="" width="26" height="26" /><span>A1 SWAARA</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/features">Features</a>
+    <a href="/install">Install</a>
+    <a href="/releases">Releases</a>
+    <a href="/faq">FAQ</a>
+    <a href="/specs">Specs</a>
+  </nav>
+  <a class="nav-cta" href="/download">Download</a>
+</header>
+<!-- /@NAV -->
+
+<div class="crumbbar"><div class="crumbbar-inner"><a href="/">A1 Swaara</a><span class="crumb-sep">/</span><b>Install</b></div></div>
+
+<main>
+  <header class="page-head">
+    <p class="page-kicker" style="color:#C81E32">Getting started</p>
+    <h1 class="page-title">Three minutes.<br>Five taps.</h1>
+    <p class="page-lede">Android protects you from unknown apps by default — deliberately. Here’s exactly how to let this one in, safely, on any phone from the last decade.</p>
+  </header>
+
+  <div class="sub">
+
+    <ol class="steps" style="margin-top:0">
+      <li><b>1</b><div><h3>Download the APK</h3><p>Tap the button above — or go to <a href="/download">a1swaara.devs.li/download</a>. The <span data-live="size-label">12.96 MB</span> file <code data-live="apk-name">A1_Swaara_v1.0.7.apk</code> arrives from the project’s public GitHub. Never from a mirror, never from “APK download” sites.</p></div></li>
+      <li><b>2</b><div><h3>Open it when it lands</h3><p>Pull down the notification shade and tap the finished download — or open <b>Files → Downloads</b> and choose <code data-live="apk-name">A1_Swaara_v1.0.7.apk</code>.</p></div></li>
+      <li><b>3</b><div><h3>Allow this one source — once</h3><p>The first time only, Android shows “For your security, your phone isn’t allowed to install unknown apps from this source.” Tap <b>Settings</b> on that prompt → switch on <b>Allow from this source</b> → back arrow. You will never see this again for this app.</p></div></li>
+      <li><b>4</b><div><h3>Install</h3><p>If Play Protect asks “Install anyway?”, tap <b>Install anyway</b>. It asks of <em>every</em> app not on the Play Store — it is not a virus verdict. A1 Swaara requests only media/storage access, because that’s where your music lives.</p></div></li>
+      <li><b>5</b><div><h3>Press play</h3><p>Find the red <b>A</b> in your app drawer. Search any song you love. That’s the entire tutorial — welcome to a music player with no strings attached.</p></div></li>
+    </ol>
+
+    <h2 style="font-family:Georgia,serif;font-size:1.6rem;margin:2rem 0 .6rem">When Chrome says “This file may harm your device”</h2>
+    <p style="color:var(--ink-dim);max-width:62ch;line-height:1.65">Chrome flags every installer that didn’t come through the Play Store — it does this to <em>all</em> APKs, including Google’s own developer previews. It isn’t an analysis result. If you want proof for your specific file, compare its SHA-256 against the fingerprint on the <a href="/download">download page</a>: they will match exactly, because the file you downloaded <em>is</em> the file that was published. To proceed: <b>Downloads → the file → Keep anyway</b> (older Android: <b>Keep</b>).</p>
+
+    <h2 style="font-family:Georgia,serif;font-size:1.6rem;margin:1.6rem 0 .6rem">Troubleshooting</h2>
+
+    <details class="faq-simple"><summary>“App not installed” — what now?</summary><div class="faq-simple-body">Almost always a <b>signature mismatch</b>: an older or differently-signed build is already on the phone. Uninstall the existing A1 Swaara (your downloads are files on disk and will remain), then install fresh. If it still fails, make sure the file downloaded completely — compare sizes (<span data-live="size-bytes-parens">12.96 MB = 13,584,522 bytes</span>) or its SHA-256.</div></details>
+    <details class="faq-simple"><summary>“Package appears to be invalid”</summary><div class="faq-simple-body">The download was interrupted. Delete the file, re-download from <a href="/download">the download page</a>, and try again. If you’re on a captive portal (college/office Wi-Fi), switch to mobile data for the download itself.</div></details>
+    <details class="faq-simple"><summary>I had a much older version and now it asks to uninstall first</summary><div class="faq-simple-body">Early development builds were signed with a fresh debug key. Uninstall once, install <span data-live="ver">v1.0.7</span>, and future updates will install cleanly on top — no more uninstalls. Your downloaded music files stay on disk untouched.</div></details>
+    <details class="faq-simple"><summary>Can I install older versions?</summary><div class="faq-simple-body">Yes, but only <em>after</em> uninstalling — Android won’t downgrade an app over itself, and older builds carry known crashes fixed in v1.0.1+. The full archive with fingerprints lives at <a href="/releases">releases</a>.</div></details>
+    <details class="faq-simple"><summary>How do updates arrive?</summary><div class="faq-simple-body">Automatically, politely. The app checks a small <code>version.json</code> over the air; when a new build ships you’ll get a small prompt. You can also reinstall from <a href="/download">the download page</a> any time — Android upgrades in place, settings and downloads intact.</div></details>
+    <details class="faq-simple"><summary>Is it safe to allow “unknown sources”?</summary><div class="faq-simple-body">The permission is generic — it allows <em>one chosen browser</em> to install <em>one chosen file</em>, not “all apps forever”. You granted one app, one file, one time. You can revoke the grant afterwards in Settings → Apps → Chrome → Install unknown apps. The source you get it from is this page and GitHub only — both auditable, both public.</div></details>
+
+    <h2 style="font-family:Georgia,serif;font-size:1.6rem;margin:1.6rem 0 .6rem">Uninstalling</h2>
+    <p style="color:var(--ink-dim);max-width:62ch;line-height:1.65">Settings → Apps → A1 Swaara → <b>Uninstall</b>. Downloaded songs are ordinary files — delete them from your music folder if you want them gone. Nothing of yours remains anywhere else, because there was never anything anywhere else.</p>
+
+  </div>
+
+  <div class="cta-band">
+    <h2>Still with us? Good.</h2>
+    <p>Twelve megabytes stand between you and a lifetime of free music.</p>
+    <a class="btn-primary-lg download-cta" href="https://github.com/VarshuDev/A1Swaara_apk/raw/main/A1_Swaara_v1.0.7.apk" data-version="v1.0.7" data-live="apk-href"><span data-live="dl-btn-label">Download v1.0.7</span><small data-live="cta-sub-size-android">12.96 MB · Android 6.0+</small></a>
+  </div>
+</main>
+
+<!-- @FOOTER -->
+<footer class="footer">
+  <div class="footer-top">
+    <div class="footer-col footer-brand-col">
+      <a class="footer-brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34" /><span>A1 SWAARA</span></a>
+      <p>The music player that gives everything back — free, open source, and made with unreasonable care.</p>
+    </div>
+    <div class="footer-col"><p class="footer-col-title">PRODUCT</p><a href="/features#sound">Sound</a><a href="/features#lyrics">Karaoke lyrics</a><a href="/features#equalizer">Equalizer</a><a href="/features#offline">Offline</a><a href="/features#jam">Jam rooms</a></div>
+    <div class="footer-col"><p class="footer-col-title">GET IT</p><a href="/download">Download APK</a><a href="/install">Install guide</a><a href="/releases">Release archive</a><a href="https://swaara.devs.li" target="_blank" rel="noopener">Browser edition</a></div>
+    <div class="footer-col"><p class="footer-col-title">OPEN SOURCE</p><a href="https://github.com/VarshuDev/A1Swaara" target="_blank" rel="noopener">Source code</a><a href="https://github.com/VarshuDev/A1Swaara_apk" target="_blank" rel="noopener">Release hub</a><a href="https://github.com/VarshuDev/A1Swaara/blob/main/LICENSE" target="_blank" rel="noopener">GPLv3 License</a><a href="/privacy">Privacy</a><a href="/credits">Colophon</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span class="footer-mega" aria-hidden="true">A1 SWAARA</span>
+    <div class="footer-fine"><span>© Velorio Labs · Made by <a href="https://github.com/VarshuDev" target="_blank" rel="noopener">VarshuDev</a></span><span>Not affiliated with YouTube, Google or Spotify · Music streams courtesy of the InnerTube API</span></div>
+  </div>
+</footer>
+<div class="sticky-cta">
+  <img src="/assets/icon.png" alt="" width="34" height="34" />
+  <span class="sticky-cta-text"><b>A1 Swaara</b><small data-live="sticky-meta">v1.0.7 · Free · 12.96 MB</small></span>
+  <a class="sticky-cta-btn" href="/download">Get</a>
+</div>
+<!-- /@FOOTER -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

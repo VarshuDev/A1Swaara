@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Privacy — A1 Swaara</title>
+<meta name="description" content="A1 Swaara's privacy promise: on-device storage, zero telemetry, zero trackers, exactly three kinds of network traffic — and that's the whole list." />
+<meta name="theme-color" content="#F5F5F7" />
+<link rel="icon" type="image/png" href="/assets/icon.png" />
+<link rel="canonical" href="https://a1swaara.devs.li/privacy" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="light-section">
+<!-- @NAV -->
+<header class="nav">
+  <a class="nav-brand" href="/" aria-label="A1 Swaara — home">
+    <img src="/assets/icon.png" alt="" width="26" height="26" /><span>A1 SWAARA</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/features">Features</a>
+    <a href="/install">Install</a>
+    <a href="/releases">Releases</a>
+    <a href="/faq">FAQ</a>
+    <a href="/specs">Specs</a>
+  </nav>
+  <a class="nav-cta" href="/download">Download</a>
+</header>
+<!-- /@NAV -->
+
+<div class="crumbbar" style="background:#EDEDF0"><div class="crumbbar-inner"><a href="/" style="color:var(--ink-dim)">A1 Swaara</a><span class="crumb-sep">/</span><b style="color:var(--ink)">Privacy</b></div></div>
+
+<main>
+  <header class="page-head">
+    <p class="page-kicker" style="color:#C81E32">Privacy</p>
+    <h1 class="page-title">The one-page<br>privacy promise.</h1>
+    <p class="page-lede">No legal wall of text. This is written to be read, not to be survived.</p>
+  </header>
+
+  <div class="sub prose">
+    <h2>What A1 Swaara knows about you</h2>
+    <p><strong>Almost nothing, and only on your phone.</strong> Your playlists, queue, listening history and downloads live in the app’s private storage (Android sandbox). They never leave the device unless you explicitly share a Jam token.</p>
+
+    <h2>Every network call the app makes</h2>
+    <ul>
+      <li><strong>The music stream</strong> — HTTPS requests to YouTube/InnerTube CDN hosts to fetch the audio you pressed play on. Required; obvious.</li>
+      <li><strong>The update check</strong> — one small HTTPS GET of <code>version.json</code> from GitHub when the app starts. No identifiers are sent; it is an anonymous file fetch.</li>
+      <li><strong>Jam rooms</strong> — only when you join one: realtime messages over Supabase (playback position, queue, chat). Room codes are ephemeral. Leave the room and the traffic stops.</li>
+    </ul>
+    <p>That is the complete list. There is no fourth kind of traffic.</p>
+
+    <h2>What it does not do</h2>
+    <ul>
+      <li>No analytics or telemetry SDKs (Firebase Analytics, Crashlytics, Mixpanel — none of them).</li>
+      <li>No advertising identifiers, ad networks or "ad partners".</li>
+      <li>No location, contacts, SMS, call log, camera or microphone access.</li>
+      <li>No selling, renting, trading or "anonymously aggregating" of any data — there is no data to aggregate.</li>
+      <li>No accounts — nothing about you exists on any server unless you use optional Jam/sync features.</li>
+    </ul>
+
+    <h2>Offline mode purity</h2>
+    <p>When the device is offline, the app makes <em>zero</em> network calls and plays only from your explicitly downloaded files. You can verify this yourself with any network monitor — the screen can go black and the music keeps going.</p>
+
+    <h2>Deleting everything</h2>
+    <p>Settings → Apps → A1 Swaara → <b>Clear data</b>, or uninstall. Everything the app ever stored is inside that sandbox; once it’s gone, it’s gone. Downloaded songs in your music folder are ordinary files — delete them like any other.</p>
+
+    <h2>Questions</h2>
+    <p>Open an issue at <a href="https://github.com/VarshuDev/A1Swaara/issues">github.com/VarshuDev/A1Swaara/issues</a> — you will get a human answer, usually the same day.</p>
+  </div>
+</main>
+
+<!-- @FOOTER -->
+<footer class="footer">
+  <div class="footer-top">
+    <div class="footer-col footer-brand-col">
+      <a class="footer-brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34" /><span>A1 SWAARA</span></a>
+      <p>The music player that gives everything back — free, open source, and made with unreasonable care.</p>
+    </div>
+    <div class="footer-col"><p class="footer-col-title">PRODUCT</p><a href="/features#sound">Sound</a><a href="/features#lyrics">Karaoke lyrics</a><a href="/features#equalizer">Equalizer</a><a href="/features#offline">Offline</a><a href="/features#jam">Jam rooms</a></div>
+    <div class="footer-col"><p class="footer-col-title">GET IT</p><a href="/download">Download APK</a><a href="/install">Install guide</a><a href="/releases">Release archive</a><a href="https://swaara.devs.li" target="_blank" rel="noopener">Browser edition</a></div>
+    <div class="footer-col"><p class="footer-col-title">OPEN SOURCE</p><a href="https://github.com/VarshuDev/A1Swaara" target="_blank" rel="noopener">Source code</a><a href="https://github.com/VarshuDev/A1Swaara_apk" target="_blank" rel="noopener">Release hub</a><a href="https://github.com/VarshuDev/A1Swaara/blob/main/LICENSE" target="_blank" rel="noopener">GPLv3 License</a><a href="/privacy">Privacy</a><a href="/credits">Colophon</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span class="footer-mega" aria-hidden="true">A1 SWAARA</span>
+    <div class="footer-fine"><span>© Velorio Labs · Made by <a href="https://github.com/VarshuDev" target="_blank" rel="noopener">VarshuDev</a></span><span>Not affiliated with YouTube, Google or Spotify · Music streams courtesy of the InnerTube API</span></div>
+  </div>
+</footer>
+<div class="sticky-cta">
+  <img src="/assets/icon.png" alt="" width="34" height="34" />
+  <span class="sticky-cta-text"><b>A1 Swaara</b><small data-live="sticky-meta">v1.0.7 · Free · 12.96 MB</small></span>
+  <a class="sticky-cta-btn" href="/download">Get</a>
+</div>
+<!-- /@FOOTER -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

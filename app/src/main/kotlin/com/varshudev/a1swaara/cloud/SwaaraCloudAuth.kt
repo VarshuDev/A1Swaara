@@ -82,6 +82,10 @@ class SwaaraCloudAuth private constructor(context: Context) {
         get() = prefs.getLong(KEY_SESSION_EXPIRES_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_SESSION_EXPIRES_AT, value).apply()
 
+    var authProvider: String
+        get() = prefs.getString(KEY_AUTH_PROVIDER, "supabase") ?: "supabase"
+        set(value) = prefs.edit().putString(KEY_AUTH_PROVIDER, value).apply()
+
     val isSignedIn: Boolean
         get() = !accessToken.isNullOrBlank() &&
             (sessionExpiresAt > System.currentTimeMillis() || !refreshToken.isNullOrBlank())
@@ -92,8 +96,11 @@ class SwaaraCloudAuth private constructor(context: Context) {
     suspend fun validAccessToken(): String? = withContext(Dispatchers.IO) {
         refreshMutex.withLock {
             val current = accessToken
+            val provider = authProvider
             if (!current.isNullOrBlank() && !SessionExpiry.needsRefresh(sessionExpiresAt, System.currentTimeMillis())) {
-                if (prefs.getBoolean(KEY_SESSION_VALIDATED, false)) return@withLock current
+                if (provider == "firebase" || prefs.getBoolean(KEY_SESSION_VALIDATED, false)) {
+                    return@withLock current
+                }
                 // Older versions could save a Google ID token as if it were a
                 // Supabase session. Validate migrated sessions before using them.
                 val remoteUser = SwaaraSupabaseClient.getUser(current) ?: return@withLock null
@@ -106,11 +113,18 @@ class SwaaraCloudAuth private constructor(context: Context) {
                 }
             }
             val refresh = refreshToken?.takeIf { it.isNotBlank() } ?: return@withLock null
-            val session = SwaaraSupabaseClient.refreshSession(refresh) ?: return@withLock null
+            val session = if (provider == "firebase") {
+                SwaaraCloudConfig.refreshFirebaseSession(
+                    refresh,
+                    SupabaseUser(userId, userEmail, displayName, avatarUrl)
+                )
+            } else {
+                SwaaraSupabaseClient.refreshSession(refresh)
+            } ?: return@withLock null
             // Do not restore a session if the user signed out during the network request.
             synchronized(this@SwaaraCloudAuth) {
                 if (refreshToken != refresh) return@synchronized null
-                saveSession(session)
+                saveSession(session, provider)
                 session.accessToken
             }
         }
@@ -129,7 +143,7 @@ class SwaaraCloudAuth private constructor(context: Context) {
         set(value) = prefs.edit().putLong(KEY_LAST_SYNC_TS, value).apply()
 
     @Synchronized
-    fun saveSession(session: SupabaseSession) {
+    fun saveSession(session: SupabaseSession, provider: String = "supabase") {
         check(tokenPrefs.edit().putString(KEY_ACCESS_TOKEN, session.accessToken)
             .putString(KEY_REFRESH_TOKEN, session.refreshToken).commit()) { "Could not save cloud credentials" }
         prefs.edit()
@@ -137,6 +151,7 @@ class SwaaraCloudAuth private constructor(context: Context) {
             .putString(KEY_DISPLAY_NAME, session.user.displayName)
             .putString(KEY_USER_EMAIL, session.user.email)
             .putString(KEY_AVATAR_URL, session.user.avatarUrl)
+            .putString(KEY_AUTH_PROVIDER, provider)
             .putLong(KEY_SESSION_EXPIRES_AT, System.currentTimeMillis() + (session.expiresIn * 1000L))
             .putBoolean(KEY_SESSION_VALIDATED, true)
             .apply()
@@ -152,6 +167,7 @@ class SwaaraCloudAuth private constructor(context: Context) {
             .putString(KEY_DISPLAY_NAME, defaultDeviceName())
             .remove(KEY_USER_EMAIL)
             .remove(KEY_AVATAR_URL)
+            .remove(KEY_AUTH_PROVIDER)
             .remove(KEY_ACCESS_TOKEN)
             .remove(KEY_REFRESH_TOKEN)
             .remove(KEY_SESSION_EXPIRES_AT)
@@ -195,6 +211,7 @@ class SwaaraCloudAuth private constructor(context: Context) {
         private const val KEY_REFRESH_TOKEN = "cloud_refresh_token"
         private const val KEY_SESSION_EXPIRES_AT = "cloud_session_expires_at"
         private const val KEY_SESSION_VALIDATED = "cloud_session_validated"
+        private const val KEY_AUTH_PROVIDER = "cloud_auth_provider"
         private const val KEY_AUTO_SYNC = "cloud_auto_sync"
         private const val KEY_LAST_SYNC_TS = "cloud_last_sync_ts"
 

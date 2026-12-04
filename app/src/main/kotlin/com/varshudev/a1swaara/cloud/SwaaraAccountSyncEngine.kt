@@ -64,6 +64,10 @@ object SwaaraAccountSyncEngine {
                 return@withContext SyncResult(success = false, message = msg)
             }
 
+            if (auth.authProvider == "firebase" || !SwaaraSupabaseClient.isReachable()) {
+                return@withContext syncViaFirestore(auth, userId)
+            }
+
             // Offline listening stats are not uploaded here: the legacy read/modify/write
             // flow is not idempotent and can clear unsent stats on a partial failure.
             try {
@@ -234,11 +238,163 @@ object SwaaraAccountSyncEngine {
                 _syncStatus.value = SyncStatus.Idle
                 throw e
             } catch (e: Exception) {
+                if (!SwaaraSupabaseClient.isReachable()) {
+                    return@withContext syncViaFirestore(auth, userId)
+                }
                 Log.e(TAG, "Sync error", e)
                 val err = "Sync failed: ${e.localizedMessage ?: "Network error"}"
                 _syncStatus.value = SyncStatus.Error(err)
                 SyncResult(success = false, message = err)
             }
+        }
+    }
+
+    /**
+     * Two-way cloud sync backed by Firebase Firestore (user_accounts/{userId}) when
+     * signed in via Firebase Auth or when Supabase is unreachable.
+     */
+    private suspend fun syncViaFirestore(auth: SwaaraCloudAuth, userId: String): SyncResult {
+        return try {
+            val docPath = "user_accounts/$userId"
+            val remoteDoc = SwaaraCloudConfig.getDocument(docPath) ?: emptyMap()
+
+            // 1. Merge Favorites
+            val localFavs = Database.favoritesByLikedAtDesc().first()
+            val localFavIds = localFavs.map { it.id }.toSet()
+
+            @Suppress("UNCHECKED_CAST")
+            val remoteFavList = (remoteDoc["favorites"] as? List<Map<String, Any?>>).orEmpty()
+            val mergedFavMap = LinkedHashMap<String, Map<String, Any?>>()
+
+            for (fav in localFavs) {
+                mergedFavMap[fav.id] = mapOf(
+                    "songId" to fav.id,
+                    "title" to fav.title,
+                    "artist" to (fav.artistsText ?: "Unknown"),
+                    "artworkUrl" to (fav.thumbnailUrl ?: "")
+                )
+            }
+            for (item in remoteFavList) {
+                val songId = item["songId"]?.toString()?.takeIf { it.isNotBlank() } ?: continue
+                if (songId !in localFavIds) {
+                    val title = item["title"]?.toString() ?: "Track"
+                    val artist = item["artist"]?.toString() ?: "Unknown"
+                    val artworkUrl = item["artworkUrl"]?.toString()?.takeIf { it.isNotBlank() && it != "null" }
+                    Database.insert(
+                        Song(
+                            id = songId,
+                            title = title,
+                            artistsText = artist,
+                            durationText = null,
+                            thumbnailUrl = artworkUrl,
+                            likedAt = System.currentTimeMillis()
+                        )
+                    )
+                    Database.like(songId, System.currentTimeMillis())
+                }
+                mergedFavMap.putIfAbsent(songId, item)
+            }
+
+            // 2. Merge Playlists
+            val localPreviews = Database.playlistPreviewsByNameAsc().first()
+            val localPlaylistNames = localPreviews.map { it.playlist.name }.toSet()
+
+            @Suppress("UNCHECKED_CAST")
+            val remotePlaylists = (remoteDoc["playlists"] as? List<Map<String, Any?>>).orEmpty()
+            val mergedPlaylists = mutableListOf<Map<String, Any?>>()
+            val seenPlaylistNames = mutableSetOf<String>()
+
+            for (pl in remotePlaylists) {
+                val pName = pl["name"]?.toString()?.takeIf { it.isNotBlank() } ?: continue
+                seenPlaylistNames.add(pName)
+                mergedPlaylists.add(pl)
+
+                if (pName !in localPlaylistNames) {
+                    var targetLocalId = Database.insert(Playlist(name = pName))
+                    if (targetLocalId <= 0) {
+                        targetLocalId = Database.playlistPreviewsByNameAsc().first()
+                            .firstOrNull { it.playlist.name == pName }?.playlist?.id ?: -1L
+                    }
+                    if (targetLocalId > 0) {
+                        @Suppress("UNCHECKED_CAST")
+                        val tracks = (pl["tracks"] as? List<Map<String, Any?>>).orEmpty()
+                        tracks.forEachIndexed { idx, track ->
+                            val sId = track["songId"]?.toString()?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                            val sTitle = track["title"]?.toString() ?: "Track"
+                            val sArtist = track["artist"]?.toString() ?: "Unknown"
+                            val sArtwork = track["artworkUrl"]?.toString()?.takeIf { it.isNotBlank() && it != "null" }
+                            val pos = (track["position"] as? Number)?.toInt() ?: idx
+                            Database.insert(
+                                Song(
+                                    id = sId,
+                                    title = sTitle,
+                                    artistsText = sArtist,
+                                    durationText = null,
+                                    thumbnailUrl = sArtwork
+                                )
+                            )
+                            Database.insert(SongPlaylistMap(songId = sId, playlistId = targetLocalId, position = pos))
+                        }
+                    }
+                }
+            }
+
+            for (preview in localPreviews) {
+                val pName = preview.playlist.name
+                if (pName !in seenPlaylistNames) {
+                    seenPlaylistNames.add(pName)
+                    val songs = Database.playlistSongs(preview.playlist.id).first()
+                    val tracksPayload = songs.mapIndexed { idx, song ->
+                        mapOf(
+                            "songId" to song.id,
+                            "title" to song.title,
+                            "artist" to (song.artistsText ?: "Unknown"),
+                            "artworkUrl" to (song.thumbnailUrl ?: ""),
+                            "position" to idx
+                        )
+                    }
+                    mergedPlaylists.add(
+                        mapOf(
+                            "name" to pName,
+                            "tracks" to tracksPayload
+                        )
+                    )
+                }
+            }
+
+            val cloudDocPayload = mapOf(
+                "userId" to userId,
+                "displayName" to auth.displayName,
+                "email" to (auth.userEmail ?: ""),
+                "avatarUrl" to (auth.avatarUrl ?: ""),
+                "favorites" to mergedFavMap.values.toList(),
+                "playlists" to mergedPlaylists,
+                "updatedAt" to System.currentTimeMillis()
+            )
+            check(SwaaraCloudConfig.setDocument(docPath, cloudDocPayload)) {
+                "Unable to update Firebase cloud account"
+            }
+
+            auth.lastSyncTimestamp = System.currentTimeMillis()
+            val totalFavs = mergedFavMap.size
+            val totalPl = mergedPlaylists.size
+            val msg = "Synced $totalFavs favorites and $totalPl playlists via Firebase Cloud."
+            _syncStatus.value = SyncStatus.Success(totalFavs, totalPl, msg)
+
+            SyncResult(
+                success = true,
+                favoritesCount = totalFavs,
+                playlistsCount = totalPl,
+                message = msg
+            )
+        } catch (e: CancellationException) {
+            _syncStatus.value = SyncStatus.Idle
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Firebase sync error", e)
+            val err = "Cloud sync failed: ${e.localizedMessage ?: "Network error"}"
+            _syncStatus.value = SyncStatus.Error(err)
+            SyncResult(success = false, message = err)
         }
     }
 }

@@ -223,14 +223,17 @@ fun SwaaraNowPlayingScreen(
     val artworkSize = if (isLandscape) 180.dp else minOf(315.dp, (configuration.screenWidthDp - 64).dp)
     val auraSize = artworkSize + 20.dp
 
-    var currentMediaItem by remember { mutableStateOf(player.currentMediaItem) }
-    var isPlaying by remember { mutableStateOf(player.shouldBePlaying) }
-    var isLoading by remember { mutableStateOf(player.playbackState == Player.STATE_BUFFERING) }
-    var currentPosition by remember { mutableLongStateOf(player.currentPosition) }
-    var duration by remember { mutableLongStateOf(player.duration.coerceAtLeast(1L)) }
+    var currentMediaItem by remember(player) { mutableStateOf(player.currentMediaItem) }
+    var isPlaying by remember(player) { mutableStateOf(player.shouldBePlaying) }
+    var isLoading by remember(player) { mutableStateOf(player.playbackState == Player.STATE_BUFFERING) }
+    var currentPosition by remember(player) { mutableLongStateOf(player.currentPosition) }
+    var duration by remember(player) { mutableLongStateOf(player.duration.coerceAtLeast(1L)) }
 
     // Real-time track transition listener
     DisposableEffect(player) {
+        currentMediaItem = player.currentMediaItem
+        isPlaying = player.shouldBePlaying
+        isLoading = player.playbackState == Player.STATE_BUFFERING
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 currentMediaItem = mediaItem
@@ -258,8 +261,12 @@ fun SwaaraNowPlayingScreen(
         }
     }
 
-    val metadata = currentMediaItem?.mediaMetadata
-    val videoId = currentMediaItem?.mediaId
+    val fallbackSnapshotItem = remember(context, currentMediaItem) {
+        if (currentMediaItem == null) com.varshudev.a1swaara.service.PlayerService.loadLastPlaybackMediaItem(context)?.first else null
+    }
+    val effectiveMediaItem = currentMediaItem ?: fallbackSnapshotItem
+    val metadata = effectiveMediaItem?.mediaMetadata
+    val videoId = effectiveMediaItem?.mediaId
     val title = metadata?.title?.toString() ?: "No Song Playing"
     val rawArtist = metadata?.artist?.toString() ?: "Unknown Artist"
     val artist = rawArtist.replace(Regex("[,&\\s]{2,}"), ", ").trim(',', ' ')
@@ -1517,7 +1524,7 @@ fun SwaaraNowPlayingScreen(
                                             .background(if (!isPodcastVideoMode) Color.White.copy(alpha = 0.15f) else Color.Transparent)
                                             .clickable {
                                                 isPodcastVideoMode = false
-                                                if (!player.shouldBePlaying) player.play()
+                                                if (!player.shouldBePlaying) binder.resumeOrRestoreAndPlay()
                                             }
                                             .padding(horizontal = 14.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center
@@ -2388,7 +2395,7 @@ fun SwaaraNowPlayingScreen(
                                             .background(if (!isPodcastVideoMode) SwaaraMagenta.copy(alpha = 0.25f) else Color.Transparent)
                                             .clickable {
                                                 isPodcastVideoMode = false
-                                                if (!player.shouldBePlaying) player.play()
+                                                if (!player.shouldBePlaying) binder.resumeOrRestoreAndPlay()
                                             }
                                             .padding(horizontal = 12.dp, vertical = 4.dp),
                                         contentAlignment = Alignment.Center
@@ -2724,7 +2731,7 @@ fun SwaaraNowPlayingScreen(
                             }
                         }
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            SwaaraPulsingPlayButton(isPlaying = isPlaying, isLoading = isLoading, onClick = { if (player.shouldBePlaying) player.pause() else { isPodcastVideoMode = false; player.play() } }, size = 62)
+                            SwaaraPulsingPlayButton(isPlaying = isPlaying, isLoading = isLoading, onClick = { if (player.shouldBePlaying) player.pause() else { isPodcastVideoMode = false; binder.resumeOrRestoreAndPlay() } }, size = 62)
                         }
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             IconButton(onClick = { player.forceSeekToNext() }) {

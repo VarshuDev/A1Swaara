@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>FAQ — A1 Swaara · Simple answers</title>
+<meta name="description" content="Every A1 Swaara question answered in plain words: installation, safety, privacy, quality, updates, PC usage and more." />
+<meta name="theme-color" content="#F5F5F7" />
+<link rel="icon" type="image/png" href="/assets/icon.png" />
+<link rel="canonical" href="https://a1swaara.devs.li/faq" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="light-section">
+<!-- @NAV -->
+<header class="nav">
+  <a class="nav-brand" href="/" aria-label="A1 Swaara — home">
+    <img src="/assets/icon.png" alt="" width="26" height="26" /><span>A1 SWAARA</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/features">Features</a>
+    <a href="/install">Install</a>
+    <a href="/releases">Releases</a>
+    <a href="/faq">FAQ</a>
+    <a href="/specs">Specs</a>
+  </nav>
+  <a class="nav-cta" href="/download">Download</a>
+</header>
+<!-- /@NAV -->
+
+<div class="crumbbar" style="background:#EDEDF0"><div class="crumbbar-inner"><a href="/" style="color:var(--ink-dim)">A1 Swaara</a><span class="crumb-sep">/</span><b style="color:var(--ink)">FAQ</b></div></div>
+
+<main>
+  <header class="page-head">
+    <p class="page-kicker" style="color:#C81E32">Questions</p>
+    <h1 class="page-title">Simple answers.</h1>
+    <p class="page-lede">Everything people actually ask about A1 Swaara — installation, safety, privacy, quality, updates — in plain language, grouped by topic.</p>
+  </header>
+
+  <div class="sub">
+<p class="faq-group-label">Getting It</p>
+<details class="faq-simple"><summary>Is it really free?</summary><div class="faq-simple-body">Yes. Completely free, forever. No ads, no subscription, no premium tier, no in-app purchases — ever. A1 Swaara is open source (GPLv3), so nobody can quietly add a paywall later without forking the code publicly.</div></details>
+<details class="faq-simple"><summary>Why is it not on the Play Store?</summary><div class="faq-simple-body">Google does not allow apps that stream YouTube's catalogue unless every stream is licensed. That's the whole reason. Distribution happens here on this website and on GitHub instead — both are official, both are auditable.</div></details>
+<details class="faq-simple"><summary>Is installing an APK dangerous?</summary><div class="faq-simple-body">The file is the same kind of file the Play Store uses — just delivered directly. This one comes from the project's public GitHub and is SHA-256 fingerprinted. Verify it with any hash tool; it will match.</div></details>
+<details class="faq-simple"><summary>Does my phone become unsafe after I say "Allow from this source"?</summary><div class="faq-simple-body">No. You grant one browser permission to install one file you chose — not every app on the phone. You can revoke it afterwards in Settings → Apps → that browser → Install unknown apps.</div></details>
+<details class="faq-simple"><summary>How much space does it need?</summary><div class="faq-simple-body">About 13 MB for the app itself. Downloaded songs take their own space — a typical 320 kbps track is 8–12 MB. The app also keeps a small playback cache, which it manages itself.</div></details>
+<details class="faq-simple"><summary>Which Android versions work?</summary><div class="faq-simple-body">Android 6.0 Marshmallow and newer — basically every phone sold since 2015. Older than that, and even ₹5,000 phones from last year won't run it, sadly.</div></details>
+<p class="faq-group-label">Using It</p>
+<details class="faq-simple"><summary>How do I play a song?</summary><div class="faq-simple-body">Open the app, type the song's name in the search bar, tap it. That's it.</div></details>
+<details class="faq-simple"><summary>Do I need to make an account?</summary><div class="faq-simple-body">No. There is nothing to sign up for. Playlists and history stay on your phone. A few features (Jam rooms, optional cloud sync) use one-time tokens instead of accounts.</div></details>
+<details class="faq-simple"><summary>How do I download a song to listen offline?</summary><div class="faq-simple-body">Tap the three-dot menu on any track → Download. A pin appears on the track. Turn on airplane mode — it still plays.</div></details>
+<details class="faq-simple"><summary>Where are my downloaded songs stored?</summary><div class="faq-simple-body">In the app's private storage via Room (SQLite) and regular audio files. You won't find stray files cluttering your gallery, and nobody else can read them.</div></details>
+<details class="faq-simple"><summary>Can I play videos or just audio?</summary><div class="faq-simple-body">A1 Swaara is an audio-first player — the video is used only as the source, the sound is what you get. That's why it uses so little data.</div></details>
+<details class="faq-simple"><summary>What languages does it support?</summary><div class="faq-simple-body">The interface follows your phone's language, and search/discovery natively understands Kannada, Hindi, English, Punjabi, Tamil, Telugu, Malayalam, Marathi, Bengali and Gujarati.</div></details>
+<details class="faq-simple"><summary>Can I move my Spotify playlists over?</summary><div class="faq-simple-body">Yes — one click. Import from Spotify, YouTube Music or a CSV file. No password, no OAuth — it reads a public/exported list and rebuilds it locally.</div></details>
+<p class="faq-group-label">Sound & Quality</p>
+<details class="faq-simple"><summary>Is it really 320 kbps?</summary><div class="faq-simple-body">Yes, when you pick Ultra HQ in streaming quality settings. You can also pick 192 or 128 kbps to save data.</div></details>
+<details class="faq-simple"><summary>Will it sound better than Spotify Free?</summary><div class="faq-simple-body">Spotify Free tops out at 160 kbps. A1 Swaara at 320 is studio quality, plays in 32-bit floating point, and has a mastering-grade ten-band equalizer. Yes — noticeably.</div></details>
+<details class="faq-simple"><summary>Does it work with my Bluetooth speaker/earbuds/DAC?</summary><div class="faq-simple-body">Yes. Bluetooth, wired, USB DACs and Android Auto all work normally. Exclusive mode is automatic.</div></details>
+<p class="faq-group-label">Safety & Privacy</p>
+<details class="faq-simple"><summary>Does it spy on me?</summary><div class="faq-simple-body">No. Zero analytics SDKs, zero telemetry, zero ad identifiers. The network traffic is: (1) the music stream, (2) the update check, (3) Jam sync if you join a room. Nothing else leaves your phone.</div></details>
+<details class="faq-simple"><summary>Why does Chrome say "this file may harm your device"?</summary><div class="faq-simple-body">Because it isn't from the Play Store — that's the only reason. Chrome shows this for every sideloaded APK, even Google internal tools. Verify the SHA-256 on the download page if you want proof.</div></details>
+<details class="faq-simple"><summary>What permissions does it ask for?</summary><div class="faq-simple-body">Media/storage (for your music) and network. That's it. It cannot read your messages, contacts, camera, microphone, location or call log.</div></details>
+<p class="faq-group-label">Updates & Releases</p>
+<details class="faq-simple"><summary>How do I update?</summary><div class="faq-simple-body">The app checks a tiny file called version.json over the network. When a new release ships, you'll see a small prompt — tap it, install, done. Android upgrades the existing install.</div></details>
+<details class="faq-simple"><summary>Can I install updates manually?</summary><div class="faq-simple-body">Yes — re-download the latest APK anytime from the download page or GitHub. Your settings, playlists and downloads stay intact.</div></details>
+<details class="faq-simple"><summary>Where do I see what changed between versions?</summary><div class="faq-simple-body">/releases — every build, every date, every SHA-256, plus release notes. The commit history is public too.</div></details>
+<p class="faq-group-label">Pc & Other Devices</p>
+<details class="faq-simple"><summary>Is there a Windows version?</summary><div class="faq-simple-body">Yes — A1 Swaara for Windows, with the same Jam rooms and a 40-bar live spectrum visualizer. Search for it in the Release Hub.</div></details>
+<details class="faq-simple"><summary>Can I use it in a browser?</summary><div class="faq-simple-body">Yes — swaara.devs.li is the full web edition, no install needed. Same music, same Zero-ads promise.</div></details>
+<details class="faq-simple"><summary>What about iPhone?</summary><div class="faq-simple-body">No direct iPhone app yet. The browser edition at swaara.devs.li works in Safari and can be added to your Home Screen as a full-screen app.</div></details>
+  </div>
+
+  <div class="cta-band">
+    <h2>Still have a question?</h2>
+    <p>The fastest answers live on GitHub — open an issue or browse existing ones.</p>
+    <a class="btn-ghost-lg" style="border-color:rgba(255,255,255,.25)" href="https://github.com/VarshuDev/A1Swaara/issues">github.com/VarshuDev/A1Swaara/issues<small>Usually answered same-day</small></a>
+  </div>
+</main>
+
+<!-- @FOOTER -->
+<footer class="footer">
+  <div class="footer-top">
+    <div class="footer-col footer-brand-col">
+      <a class="footer-brand" href="/"><img src="/assets/icon.png" alt="" width="34" height="34" /><span>A1 SWAARA</span></a>
+      <p>The music player that gives everything back — free, open source, and made with unreasonable care.</p>
+    </div>
+    <div class="footer-col"><p class="footer-col-title">PRODUCT</p><a href="/features#sound">Sound</a><a href="/features#lyrics">Karaoke lyrics</a><a href="/features#equalizer">Equalizer</a><a href="/features#offline">Offline</a><a href="/features#jam">Jam rooms</a></div>
+    <div class="footer-col"><p class="footer-col-title">GET IT</p><a href="/download">Download APK</a><a href="/install">Install guide</a><a href="/releases">Release archive</a><a href="https://swaara.devs.li" target="_blank" rel="noopener">Browser edition</a></div>
+    <div class="footer-col"><p class="footer-col-title">OPEN SOURCE</p><a href="https://github.com/VarshuDev/A1Swaara" target="_blank" rel="noopener">Source code</a><a href="https://github.com/VarshuDev/A1Swaara_apk" target="_blank" rel="noopener">Release hub</a><a href="https://github.com/VarshuDev/A1Swaara/blob/main/LICENSE" target="_blank" rel="noopener">GPLv3 License</a><a href="/privacy">Privacy</a><a href="/credits">Colophon</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span class="footer-mega" aria-hidden="true">A1 SWAARA</span>
+    <div class="footer-fine"><span>© Velorio Labs · Made by <a href="https://github.com/VarshuDev" target="_blank" rel="noopener">VarshuDev</a></span><span>Not affiliated with YouTube, Google or Spotify · Music streams courtesy of the InnerTube API</span></div>
+  </div>
+</footer>
+<div class="sticky-cta">
+  <img src="/assets/icon.png" alt="" width="34" height="34" />
+  <span class="sticky-cta-text"><b>A1 Swaara</b><small data-live="sticky-meta">v1.0.7 · Free · 12.96 MB</small></span>
+  <a class="sticky-cta-btn" href="/download">Get</a>
+</div>
+<!-- /@FOOTER -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/app.js" defer></script>
+</body>
+</html>

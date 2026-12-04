@@ -59,6 +59,7 @@ import com.varshudev.a1swaara.Database
 import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.cloud.SwaaraAccountSyncEngine
 import com.varshudev.a1swaara.cloud.SwaaraCloudAuth
+import com.varshudev.a1swaara.cloud.SwaaraCloudConfig
 import com.varshudev.a1swaara.cloud.SwaaraGoogleAuthManager
 import com.varshudev.a1swaara.cloud.SwaaraSupabaseClient
 import com.varshudev.a1swaara.cloud.SwaaraTopListenerManager
@@ -218,10 +219,22 @@ fun SwaaraProfileScreen(
 
                                         coroutineScope.launch(Dispatchers.IO) {
                                             if (auth.isSignedIn) {
-                                                val payload = JSONObject().apply {
-                                                    put("display_name", newName)
+                                                if (auth.authProvider != "firebase" && SwaaraSupabaseClient.isReachable()) {
+                                                    val payload = JSONObject().apply {
+                                                        put("display_name", newName)
+                                                    }
+                                                    SwaaraSupabaseClient.patch("profiles", payload.toString(), "id=eq.${auth.userId}", auth.accessToken)
                                                 }
-                                                SwaaraSupabaseClient.patch("profiles", payload.toString(), "id=eq.${auth.userId}", auth.accessToken)
+                                                val existingAccount = SwaaraCloudConfig.getDocument("user_accounts/${auth.userId}").orEmpty().toMutableMap()
+                                                existingAccount["userId"] = auth.userId
+                                                existingAccount["displayName"] = newName
+                                                existingAccount["updatedAt"] = System.currentTimeMillis()
+                                                SwaaraCloudConfig.setDocument("user_accounts/${auth.userId}", existingAccount)
+                                            }
+                                            val existingStats = SwaaraCloudConfig.getDocument("user_stats/${auth.userId}").orEmpty().toMutableMap()
+                                            if (existingStats.isNotEmpty()) {
+                                                existingStats["displayName"] = newName
+                                                SwaaraCloudConfig.setDocument("user_stats/${auth.userId}", existingStats)
                                             }
                                             withContext(Dispatchers.Main) {
                                                 isSavingName = false

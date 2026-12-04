@@ -105,15 +105,21 @@ object SwaaraGoogleAuthManager {
                 if (!idToken.isNullOrBlank()) {
                     Log.i(TAG, "Native Google ID token retrieved successfully for $credEmail")
 
-                    val session = SwaaraSupabaseClient.signInWithGoogleIdToken(idToken)
+                    var session = SwaaraSupabaseClient.signInWithGoogleIdToken(idToken)
+                    var authProvider = "supabase"
                     if (session == null) {
-                        lastException = IllegalStateException("Could not authenticate with Supabase. Please try again.")
+                        Log.i(TAG, "Supabase auth unavailable; authenticating via Firebase Identity Toolkit")
+                        session = SwaaraCloudConfig.signInWithGoogleIdToken(idToken)
+                        authProvider = "firebase"
+                    }
+                    if (session == null) {
+                        lastException = IllegalStateException("Could not authenticate with cloud backend. Please try again.")
                         break
                     }
 
                     // 3. Save session in local auth manager
                     val auth = SwaaraCloudAuth.getInstance(activity)
-                    auth.saveSession(session)
+                    auth.saveSession(session, authProvider)
 
                     // 5. Trigger cloud sync (playlists, favorites, top listener)
                     SwaaraAccountSyncEngine.triggerSync(activity)
