@@ -18,6 +18,12 @@
 </p>
 
 <p align="center">
+
+[![Domain by devs.li](https://devs.li/badge.svg)](https://swaara.devs.li)
+
+</p>
+
+<p align="center">
   <a href="#-architecture--codebase-tour"><img src="assets/icons/architecture-mesh.svg" width="16" height="16" align="center" /> Architecture</a> •
   <a href="#-visual-showcase"><img src="assets/icons/device-screen.svg" width="16" height="16" align="center" /> Showcase</a> •
   <a href="#-core-engines-in-code"><img src="assets/icons/signal-core.svg" width="16" height="16" align="center" /> Core Engines</a> •
