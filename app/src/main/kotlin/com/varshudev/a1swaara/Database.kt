@@ -805,6 +805,28 @@ interface Database {
     @Query("SELECT * FROM Event ORDER BY timestamp DESC")
     fun events(): Flow<List<EventWithSong>>
 
+    @Transaction
+    @Query("SELECT * FROM Event ORDER BY timestamp DESC")
+    suspend fun allEventsSnapshot(): List<EventWithSong>
+
+    @Query("SELECT * FROM Song WHERE totalPlayTimeMs > 0 ORDER BY totalPlayTimeMs DESC")
+    suspend fun playedSongsSnapshot(): List<Song>
+
+    @Query(
+        """
+        SELECT SongArtistMap.songId AS songId,
+               Artist.id AS artistId,
+               Artist.name AS artistName,
+               Artist.thumbnailUrl AS artistThumbnailUrl
+        FROM SongArtistMap
+        INNER JOIN Artist ON Artist.id = SongArtistMap.artistId
+        """
+    )
+    suspend fun songArtistsSnapshot(): List<com.varshudev.a1swaara.wrapped.SongArtistJoined>
+
+    @Query("SELECT * FROM Format")
+    suspend fun formatsSnapshot(): List<Format>
+
     @Query("SELECT COUNT (*) FROM Event")
     fun eventsCount(): Flow<Int>
 

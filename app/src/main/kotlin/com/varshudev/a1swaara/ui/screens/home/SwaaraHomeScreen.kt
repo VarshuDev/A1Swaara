@@ -93,6 +93,12 @@ import com.varshudev.a1swaara.ui.screens.artistRoute
 import com.varshudev.a1swaara.ui.screens.profileRoute
 import com.varshudev.a1swaara.ui.screens.leaderboardRoute
 import com.varshudev.a1swaara.ui.screens.jamHubRoute
+import com.varshudev.a1swaara.ui.screens.wrappedRoute
+import com.varshudev.a1swaara.preferences.DataPreferences
+import com.varshudev.a1swaara.ui.screens.wrapped.SwaaraWrappedSheenOverlay
+import com.varshudev.a1swaara.wrapped.SwaaraWrappedAggregator
+import androidx.compose.foundation.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.Path as ComposePath
 import com.varshudev.a1swaara.ui.screens.podcastHubRoute
 import com.varshudev.a1swaara.ui.screens.podcast.SwaaraPodcastEnvironment
 import com.varshudev.a1swaara.ui.screens.liveJamRoute
@@ -174,6 +180,16 @@ fun SwaaraHomeScreen(
     val userPrefs = remember { context.getSharedPreferences("swaara_prefs", Context.MODE_PRIVATE) }
     var showJamDialog by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
+    val showWrappedHomeBanner = remember {
+        val now = System.currentTimeMillis()
+        if (DataPreferences.wrappedHomeBannerFirstSeenMs <= 0L) {
+            DataPreferences.wrappedHomeBannerFirstSeenMs = now
+        }
+        SwaaraWrappedAggregator.isWithinHomeBannerWindow(
+            firstSeenMs = DataPreferences.wrappedHomeBannerFirstSeenMs,
+            nowMs = now
+        )
+    }
     val unreadNotificationCount by com.varshudev.a1swaara.notifications.SwaaraNotificationStore.unreadCount.collectAsState()
     val activeBroadcast by com.varshudev.a1swaara.cloud.SwaaraPushNotificationEngine.activeNotification.collectAsState()
     var readBroadcastId by remember {
@@ -1009,6 +1025,20 @@ fun SwaaraHomeScreen(
         if (selectedFeedMode == SwaaraFeedMode.PODCASTS) {
             SwaaraPodcastEnvironment()
         } else {
+            // Swaara Wrap 7-Day Universal Launch Banner (auto-removed cleanly after Day 7)
+            if (showWrappedHomeBanner) {
+                val previewThumb = remember(communitySongs, liveArtists, liveTrendingSongs) {
+                    liveArtists.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+                        ?: communitySongs.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
+                        ?: liveTrendingSongs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+                }
+                SwaaraWrappedHomeHeroBanner(
+                    artworkUrl = previewThumb,
+                    onClick = { wrappedRoute.global(null) }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             // Christmas Winter Edition Hero Card
             SwaaraChristmasHeroCard(
                 snowEnabled = christmasSnowEnabled,
@@ -1567,6 +1597,119 @@ fun SwaaraFestiveCard(
                             .clip(RoundedCornerShape(12.dp))
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwaaraWrappedHomeHeroBanner(
+    artworkUrl: String?,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF1A2BFF),
+                        Color(0xFF6B21FF),
+                        Color(0xFFFF4170)
+                    )
+                )
+            )
+            .clickable(onClick = onClick)
+    ) {
+        // Vibrant layered wave ribbons matching Spotify Wrapped aesthetic
+        ComposeCanvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val limeWave = ComposePath().apply {
+                moveTo(-10f, h * 0.78f)
+                cubicTo(w * 0.25f, h * 0.40f, w * 0.55f, h * 1.05f, w * 0.85f, h * 0.56f)
+                lineTo(w + 20f, h * 0.42f)
+                lineTo(w + 20f, h + 10f)
+                lineTo(-10f, h + 10f)
+                close()
+            }
+            drawPath(limeWave, color = Color(0xEBD6FF38))
+
+            val coralAccent = ComposePath().apply {
+                moveTo(w * 0.48f, -10f)
+                cubicTo(w * 0.68f, h * 0.28f, w * 0.82f, h * 0.14f, w + 10f, h * 0.45f)
+                lineTo(w + 10f, -10f)
+                close()
+            }
+            drawPath(coralAccent, color = Color(0xD9FF4170))
+        }
+
+        SwaaraWrappedSheenOverlay(modifier = Modifier.matchParentSize())
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xFF111114))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "2026 WRAPPED",
+                        color = Color(0xFFD6FF38),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "Your year in\nmusic is live.",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    lineHeight = 23.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Open Wrap →",
+                        color = Color(0xFF111114),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+            }
+
+            if (!artworkUrl.isNullOrBlank()) {
+                Spacer(modifier = Modifier.width(12.dp))
+                AsyncImage(
+                    model = artworkUrl,
+                    contentDescription = "Swaara Wrap Featured Cover",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(2.dp, Color.White, RoundedCornerShape(18.dp))
+                )
             }
         }
     }

@@ -39,8 +39,8 @@ interface PlayerRepository {
 
 object DatabasePlayerRepository : PlayerRepository {
     private const val TAG = "DatabasePlayerRepository"
-    private const val MAX_EVENT_HISTORY_COUNT = 500
-    private const val EVENT_PRUNE_BATCH_SIZE = 350
+    private const val MAX_EVENT_HISTORY_COUNT = 25_000
+    private const val EVENT_PRUNE_BATCH_SIZE = 1_000
 
     override fun insertSong(mediaItem: MediaItem) {
         Database.insert(mediaItem)

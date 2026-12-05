@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
@@ -32,6 +33,8 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.service.PlayerService
+import com.varshudev.a1swaara.wrapped.SwaaraWrappedSummary
+import com.varshudev.a1swaara.wrapped.WrappedPosterEdition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -830,6 +833,322 @@ object SwaaraStoryExporter {
         } catch (e: Throwable) {
             Log.e(TAG, "Error in saveVideoToGallery", e)
             saveImageToGallery(context, title, artist, artworkUrl)
+        }
+    }
+
+    /** Generates a clean 1080x1920 Swaara Wrap summary poster PNG with real artist & song artwork. */
+    suspend fun createWrappedPosterBitmap(
+        context: Context,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ): Bitmap = withContext(Dispatchers.IO) {
+        val width = 1080
+        val height = 1920
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // 1. Edition Gradient Backdrop
+        val bgPaint = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(edition.bgTopHex.toInt(), edition.bgBottomHex.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        // 2. Sculpted Wave Ribbons matching the live Canvas UI
+        val w1Alpha = if (edition.isLightSurface) 0x42 else 0x6B
+        val w2Alpha = if (edition.isLightSurface) 0x24 else 0x48
+        val wave1Color = (w1Alpha shl 24) or (edition.wave1Hex.toInt() and 0x00FFFFFF)
+        val wave2Color = (w2Alpha shl 24) or (edition.wave2Hex.toInt() and 0x00FFFFFF)
+
+        fun buildRibbonPath(yCenter: Float, amp: Float, freq: Float, phase: Float): Path {
+            val p = Path()
+            var x = -40f
+            var first = true
+            while (x <= width + 40f) {
+                val y = yCenter +
+                    (kotlin.math.sin((x * freq * (366f / width) + phase).toDouble()) * amp).toFloat() +
+                    (kotlin.math.cos((x * freq * 0.5f * (366f / width) - phase * 0.7f).toDouble()) * (amp * 0.42f)).toFloat()
+                if (first) {
+                    p.moveTo(x, y)
+                    first = false
+                } else {
+                    p.lineTo(x, y)
+                }
+                x += 30f
+            }
+            return p
+        }
+
+        val ribbonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = 175f
+            color = wave1Color
+        }
+        canvas.drawPath(buildRibbonPath(height * 0.13f, 88f, 0.012f, 0.6f), ribbonPaint)
+
+        val fillPath = Path().apply {
+            moveTo(-40f, height + 40f)
+            var x = -40f
+            while (x <= width + 40f) {
+                val y = height * 0.80f + (kotlin.math.sin((x * 0.014f * (366f / width) + 1.1f).toDouble()) * 85f).toFloat()
+                lineTo(x, y)
+                x += 30f
+            }
+            lineTo(width + 40f, height + 40f)
+            close()
+        }
+        canvas.drawPath(fillPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = wave2Color })
+
+        ribbonPaint.strokeWidth = 85f
+        canvas.drawPath(buildRibbonPath(height * 0.90f, 65f, 0.016f, -0.5f), ribbonPaint)
+
+        // 3. Elevated Frosted Summary Sheet
+        val sheetMargin = 86f
+        val sheetRect = RectF(sheetMargin, 240f, width - sheetMargin, height - 230f)
+        val sheetBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (edition.isLightSurface) 0x58FFFFFF.toInt() else 0x1AFFFFFF.toInt()
+        }
+        canvas.drawRoundRect(sheetRect, 72f, 72f, sheetBg)
+        val sheetBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = if (edition.isLightSurface) 0x26000000 else 0x2EFFFFFF
+        }
+        canvas.drawRoundRect(sheetRect, 72f, 72f, sheetBorder)
+
+        // 4. Real Overlapping Artist & Song Cover Artworks + Header Title
+        val innerLeft = sheetMargin + 68f
+        val topY = 316f
+        val artSize = 230f
+        val artistUrl = summary.topArtists.firstOrNull()?.thumbnailUrl
+        val songUrl = summary.topSongs.firstOrNull()?.thumbnailUrl
+        val artistBmp = loadArtworkBitmap(context, artistUrl)
+        val songBmp = loadArtworkBitmap(context, songUrl)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 8f
+            color = edition.chipBgHex.toInt()
+        }
+
+        fun drawCoverBox(bmp: Bitmap?, left: Float, top: Float, labelFallback: String) {
+            val dst = RectF(left, top, left + artSize, top + artSize)
+            if (bmp != null) {
+                val rounded = getRoundedCornerBitmap(bmp, 44f)
+                canvas.drawBitmap(rounded, Rect(0, 0, rounded.width, rounded.height), dst, Paint(Paint.FILTER_BITMAP_FLAG))
+                if (rounded != bmp) rounded.recycle()
+                bmp.recycle()
+            } else {
+                canvas.drawRoundRect(dst, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = edition.chipBgHex.toInt() })
+                val monoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = edition.chipTextHex.toInt()
+                    textSize = 84f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText(labelFallback.take(2).uppercase(), dst.centerX(), dst.centerY() + 28f, monoPaint)
+            }
+            canvas.drawRoundRect(dst, 44f, 44f, borderPaint)
+        }
+
+        drawCoverBox(artistBmp, innerLeft, topY, summary.topArtists.firstOrNull()?.name ?: "S1")
+        drawCoverBox(songBmp, innerLeft + 165f, topY + 72f, summary.topSongs.firstOrNull()?.title ?: "SW")
+
+        val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.subTextHex.toInt()
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+        val titleBigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.textHex.toInt()
+            textSize = 62f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+        val innerRight = width - sheetMargin - 68f
+        canvas.drawText("A1 SWAARA", innerRight, topY + 46f, brandSubPaint)
+        val wrapHeading = if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label
+        canvas.drawText(wrapHeading, innerRight, topY + 122f, titleBigPaint)
+
+        // 5. Top Artists & Top Songs Dual Editorial Columns
+        val listStartY = topY + 420f
+        val colGap = 40f
+        val colWidth = (innerRight - innerLeft - colGap) / 2f
+        val col2Left = innerLeft + colWidth + colGap
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.subTextHex.toInt()
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.textHex.toInt()
+            textSize = 34f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+        canvas.drawText("TOP ARTISTS", innerLeft, listStartY, headerPaint)
+        canvas.drawText("TOP SONGS", col2Left, listStartY, headerPaint)
+
+        fun ellipsize(text: String, maxChars: Int = 17): String {
+            return if (text.length > maxChars) text.take(maxChars - 1).trimEnd() + "…" else text
+        }
+
+        for (i in 0 until 5) {
+            val y = listStartY + 68f + i * 74f
+            summary.topArtists.getOrNull(i)?.let { ar ->
+                canvas.drawText("${i + 1}  ${ellipsize(ar.name)}", innerLeft, y, rowPaint)
+            }
+            summary.topSongs.getOrNull(i)?.let { song ->
+                canvas.drawText("${i + 1}  ${ellipsize(song.title)}", col2Left, y, rowPaint)
+            }
+        }
+
+        // 6. Divider + Minutes Listened & Audio Persona Footer inside Card
+        val dividerY = listStartY + 485f
+        val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = 3f
+            color = (0x38 shl 24) or (edition.subTextHex.toInt() and 0x00FFFFFF)
+        }
+        canvas.drawLine(innerLeft, dividerY, innerRight, dividerY, divPaint)
+
+        val statLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.subTextHex.toInt()
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val statBigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.textHex.toInt()
+            textSize = 96f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val minsFormatted = java.text.NumberFormat.getIntegerInstance().format(summary.totalMinutes)
+        canvas.drawText("MINUTES LISTENED", innerLeft, dividerY + 66f, statLabelPaint)
+        canvas.drawText(minsFormatted, innerLeft, dividerY + 168f, statBigPaint)
+
+        val personaRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.subTextHex.toInt()
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+        val personaValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.textHex.toInt()
+            textSize = 42f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText("AUDIO AURA", innerRight, dividerY + 102f, personaRightPaint)
+        canvas.drawText(summary.persona.title, innerRight, dividerY + 162f, personaValPaint)
+
+        // 7. Outer Footer Mark
+        val outerFooter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = edition.textHex.toInt()
+            alpha = 200
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("swaara.devs.li  •  A1 Swaara Wrap", width / 2f, height - 110f, outerFooter)
+
+        bitmap
+    }
+
+    suspend fun shareWrappedPoster(
+        context: Context,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = createWrappedPosterBitmap(context, summary, edition)
+            val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
+            val file = File(cachePath, "swaara_wrap_${System.currentTimeMillis()}.png")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            bitmap.recycle()
+
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                val label = if (summary.isCommunityFallback) "A1 Swaara Global Wrap" else "My ${summary.year} A1 Swaara Wrap"
+                putExtra(Intent.EXTRA_TEXT, "$label — ${summary.totalMinutes} minutes listened • ${summary.persona.title}\nhttps://swaara.devs.li")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(shareIntent, "Share Swaara Wrap Card...").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            withContext(Dispatchers.Main) {
+                context.startActivity(chooser)
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share Wrap poster", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to share Wrap card: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    suspend fun saveWrappedPosterToGallery(
+        context: Context,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = createWrappedPosterBitmap(context, summary, edition)
+            val filename = "A1_Swaara_Wrap_${summary.year}_${System.currentTimeMillis()}.png"
+            var saved = false
+
+            try {
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/A1_Swaara")
+                    }
+                }
+                val imageUri = context.contentResolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    contentValues
+                )
+                if (imageUri != null) {
+                    context.contentResolver.openOutputStream(imageUri)?.use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        saved = true
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "MediaStore Wrap insert failed, using fallback", e)
+            }
+
+            if (!saved) {
+                val fallbackDir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    "A1_Swaara"
+                ).apply { mkdirs() }
+                val targetFile = File(fallbackDir, filename)
+                FileOutputStream(targetFile).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+                MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("image/png"), null)
+            }
+            bitmap.recycle()
+
+            withContext(Dispatchers.Main) {
+                context.toast("Swaara Wrap Card saved to Gallery")
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to save Wrap poster", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to save Wrap card: ${e.localizedMessage}")
+            }
         }
     }
 }

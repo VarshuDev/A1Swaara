@@ -36,6 +36,7 @@ object DataPreferences : GlobalPreferencesHolder() {
     var autoDatabaseBackupTreeUri by string("")
     var autoDatabaseBackupDocumentUri by string("")
     var autoDatabaseBackupLastSha256 by string("")
+    var wrappedHomeBannerFirstSeenMs by long(0L)
     var downloadedSongIds by stringSet(emptySet())
 
     fun addDownloadedSongId(id: String) {
