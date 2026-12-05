@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -972,155 +973,308 @@ object SwaaraStoryExporter {
         ribbonPaint.strokeWidth = 85f
         canvas.drawPath(buildRibbonPath(height * 0.90f, 65f, 0.016f, -0.5f), ribbonPaint)
 
-        // 3. Elevated Frosted Summary Sheet
-        val sheetMargin = 86f
-        val sheetRect = RectF(sheetMargin, 240f, width - sheetMargin, height - 230f)
+        // 3. Elevated Centered Frosted Collector Sheet
+        val sheetMargin = 74f
+        val sheetTop = 180f
+        val sheetBottom = height - 180f
+        val sheetRect = RectF(sheetMargin, sheetTop, width - sheetMargin, sheetBottom)
         val sheetBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (edition.isLightSurface) 0x58FFFFFF.toInt() else 0x1AFFFFFF.toInt()
+            shader = LinearGradient(
+                0f, sheetTop, 0f, sheetBottom,
+                intArrayOf(
+                    if (edition.isLightSurface) 0x78FFFFFF.toInt() else 0x28FFFFFF.toInt(),
+                    if (edition.isLightSurface) 0x48FFFFFF.toInt() else 0x14FFFFFF.toInt()
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
         }
-        canvas.drawRoundRect(sheetRect, 72f, 72f, sheetBg)
+        canvas.drawRoundRect(sheetRect, 76f, 76f, sheetBg)
         val sheetBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 3f
-            color = if (edition.isLightSurface) 0x26000000 else 0x2EFFFFFF
+            strokeWidth = 3.5f
+            color = if (edition.isLightSurface) 0x30000000 else 0x38FFFFFF
         }
-        canvas.drawRoundRect(sheetRect, 72f, 72f, sheetBorder)
+        canvas.drawRoundRect(sheetRect, 76f, 76f, sheetBorder)
 
-        // 4. Real Overlapping Artist & Song Cover Artworks + Header Title
-        val innerLeft = sheetMargin + 68f
-        val topY = 316f
-        val artSize = 230f
-        val artistUrl = summary.topArtists.firstOrNull()?.thumbnailUrl
-        val songUrl = summary.topSongs.firstOrNull()?.thumbnailUrl
-        val artistBmp = loadArtworkBitmap(context, artistUrl)
-        val songBmp = loadArtworkBitmap(context, songUrl)
+        val centerX = width / 2f
+        val textHexColor = edition.textHex.toInt()
+        val subHexColor = edition.subTextHex.toInt()
+        val chipBgColor = edition.chipBgHex.toInt()
+        val chipTextColor = edition.chipTextHex.toInt()
 
+        // 4. Centered Collector Pill Badge
+        val brandText = "A1 SWAARA · ${summary.year} WRAP"
+        val brandPillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = chipTextColor
+            textSize = 27f
+            letterSpacing = 0.08f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val brandPillW = brandPillTextPaint.measureText(brandText) + 74f
+        val brandPillRect = RectF(
+            centerX - brandPillW / 2f,
+            sheetTop + 56f,
+            centerX + brandPillW / 2f,
+            sheetTop + 114f
+        )
+        canvas.drawRoundRect(
+            brandPillRect,
+            99f,
+            99f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = chipBgColor }
+        )
+        canvas.drawText(brandText, centerX, brandPillRect.centerY() + 9f, brandPillTextPaint)
+
+        // 5. Centered Overlapping Dual Covers + #1 Badge + Title
+        val artCenterY = sheetTop + 286f
+        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                centerX,
+                artCenterY,
+                220f,
+                intArrayOf((0x55 shl 24) or (edition.wave1Hex.toInt() and 0x00FFFFFF), 0x00000000),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(centerX, artCenterY, 220f, haloPaint)
+
+        val artSize = 236f
+        val topArtist = summary.topArtists.firstOrNull()
+        val topSong = summary.topSongs.firstOrNull()
+        val artistBmp = loadArtworkBitmap(context, topArtist?.thumbnailUrl)
+        val songBmp = loadArtworkBitmap(context, topSong?.thumbnailUrl)
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 8f
-            color = edition.chipBgHex.toInt()
+            strokeWidth = 7f
+            color = chipBgColor
         }
 
-        fun drawCoverBox(bmp: Bitmap?, left: Float, top: Float, labelFallback: String) {
-            val dst = RectF(left, top, left + artSize, top + artSize)
+        fun drawRotatedCoverBox(
+            bmp: Bitmap?,
+            cx: Float,
+            cy: Float,
+            angleDeg: Float,
+            labelFallback: String
+        ) {
+            val half = artSize / 2f
+            val dst = RectF(cx - half, cy - half, cx + half, cy + half)
+            canvas.save()
+            canvas.rotate(angleDeg, cx, cy)
             if (bmp != null) {
-                val rounded = getRoundedCornerBitmap(bmp, 44f)
+                val rounded = getRoundedCornerBitmap(bmp, 48f)
                 canvas.drawBitmap(rounded, Rect(0, 0, rounded.width, rounded.height), dst, Paint(Paint.FILTER_BITMAP_FLAG))
                 if (rounded != bmp) rounded.recycle()
                 bmp.recycle()
             } else {
-                canvas.drawRoundRect(dst, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = edition.chipBgHex.toInt() })
+                canvas.drawRoundRect(dst, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = chipBgColor })
                 val monoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = edition.chipTextHex.toInt()
+                    color = chipTextColor
                     textSize = 84f
                     typeface = Typeface.DEFAULT_BOLD
                     textAlign = Paint.Align.CENTER
                 }
                 canvas.drawText(labelFallback.take(2).uppercase(), dst.centerX(), dst.centerY() + 28f, monoPaint)
             }
-            canvas.drawRoundRect(dst, 44f, 44f, borderPaint)
+            canvas.drawRoundRect(dst, 48f, 48f, borderPaint)
+            canvas.restore()
         }
 
-        drawCoverBox(artistBmp, innerLeft, topY, summary.topArtists.firstOrNull()?.name ?: "S1")
-        drawCoverBox(songBmp, innerLeft + 165f, topY + 72f, summary.topSongs.firstOrNull()?.title ?: "SW")
+        drawRotatedCoverBox(artistBmp, centerX - 96f, artCenterY - 8f, -5f, topArtist?.name ?: "A1")
+        drawRotatedCoverBox(songBmp, centerX + 96f, artCenterY + 10f, 5f, topSong?.title ?: "SW")
 
-        val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.subTextHex.toInt()
-            textSize = 30f
+        val replayPillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = chipTextColor
+            textSize = 22f
+            letterSpacing = 0.06f
             typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.RIGHT
+            textAlign = Paint.Align.CENTER
         }
-        val titleBigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.textHex.toInt()
-            textSize = 62f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.RIGHT
-        }
-        val innerRight = width - sheetMargin - 68f
-        canvas.drawText("A1 SWAARA", innerRight, topY + 46f, brandSubPaint)
-        val wrapHeading = if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label
-        canvas.drawText(wrapHeading, innerRight, topY + 122f, titleBigPaint)
+        val replayText = "#1 REPLAY"
+        val replayW = replayPillPaint.measureText(replayText) + 46f
+        val replayRect = RectF(centerX - replayW / 2f, artCenterY + 102f, centerX + replayW / 2f, artCenterY + 148f)
+        canvas.drawRoundRect(replayRect, 99f, 99f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = chipBgColor })
+        canvas.drawRoundRect(
+            replayRect,
+            99f,
+            99f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4f
+                color = edition.bgTopHex.toInt()
+            }
+        )
+        canvas.drawText(replayText, centerX, replayRect.centerY() + 8f, replayPillPaint)
 
-        // 5. Top Artists & Top Songs Dual Editorial Columns
-        val listStartY = topY + 420f
-        val colGap = 40f
-        val colWidth = (innerRight - innerLeft - colGap) / 2f
-        val col2Left = innerLeft + colWidth + colGap
-
-        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.subTextHex.toInt()
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.textHex.toInt()
-            textSize = 34f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-
-        canvas.drawText("TOP ARTISTS", innerLeft, listStartY, headerPaint)
-        canvas.drawText("TOP SONGS", col2Left, listStartY, headerPaint)
-
-        fun ellipsize(text: String, maxChars: Int = 17): String {
+        fun ellipsize(text: String, maxChars: Int): String {
             return if (text.length > maxChars) text.take(maxChars - 1).trimEnd() + "…" else text
         }
 
-        for (i in 0 until 5) {
-            val y = listStartY + 68f + i * 74f
-            summary.topArtists.getOrNull(i)?.let { ar ->
-                canvas.drawText("${i + 1}  ${ellipsize(ar.name)}", innerLeft, y, rowPaint)
-            }
-            summary.topSongs.getOrNull(i)?.let { song ->
-                canvas.drawText("${i + 1}  ${ellipsize(song.title)}", col2Left, y, rowPaint)
+        val titleBigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textHexColor
+            textSize = 72f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val wrapHeading = if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label
+        canvas.drawText(ellipsize(wrapHeading, 20), centerX, artCenterY + 236f, titleBigPaint)
+
+        val subtitleParts = listOfNotNull(
+            topArtist?.name?.takeIf { it.isNotBlank() },
+            topSong?.title?.takeIf { it.isNotBlank() }
+        ).joinToString("  •  ").ifBlank { summary.persona.title }
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = subHexColor
+            textSize = 31f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(ellipsize(subtitleParts, 38), centerX, artCenterY + 292f, subtitlePaint)
+
+        // 6. Symmetrical Frosted Top Artists & Top Songs Panels
+        val innerLeft = sheetMargin + 44f
+        val innerRight = width - sheetMargin - 44f
+        val panelTop = artCenterY + 344f
+        val panelBottom = panelTop + 530f
+        val colGap = 28f
+        val colWidth = (innerRight - innerLeft - colGap) / 2f
+        val leftPanel = RectF(innerLeft, panelTop, innerLeft + colWidth, panelBottom)
+        val rightPanel = RectF(innerLeft + colWidth + colGap, panelTop, innerRight, panelBottom)
+
+        val subCardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (edition.isLightSurface) 0x48FFFFFF.toInt() else 0x16FFFFFF.toInt()
+        }
+        val subCardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+            color = (0x28 shl 24) or (subHexColor and 0x00FFFFFF)
+        }
+        canvas.drawRoundRect(leftPanel, 44f, 44f, subCardBg)
+        canvas.drawRoundRect(leftPanel, 44f, 44f, subCardBorder)
+        canvas.drawRoundRect(rightPanel, 44f, 44f, subCardBg)
+        canvas.drawRoundRect(rightPanel, 44f, 44f, subCardBorder)
+
+        val panelHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = subHexColor
+            textSize = 27f
+            letterSpacing = 0.08f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("TOP ARTISTS", leftPanel.centerX(), panelTop + 56f, panelHeaderPaint)
+        canvas.drawText("TOP SONGS", rightPanel.centerX(), panelTop + 56f, panelHeaderPaint)
+
+        fun drawRankColumn(panel: RectF, entries: List<String>) {
+            val padX = 28f
+            entries.take(5).forEachIndexed { i, label ->
+                val rowCy = panelTop + 122f + i * 82f
+                val badgeCx = panel.left + padX + 24f
+                val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (i == 0) chipBgColor else (0x24 shl 24) or (subHexColor and 0x00FFFFFF)
+                }
+                canvas.drawCircle(badgeCx, rowCy, 22f, badgeBg)
+
+                val rankPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (i == 0) chipTextColor else textHexColor
+                    textSize = 24f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText("${i + 1}", badgeCx, rowCy + 8f, rankPaint)
+
+                val itemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = textHexColor
+                    textSize = 31f
+                    typeface = Typeface.DEFAULT_BOLD
+                }
+                canvas.drawText(ellipsize(label, 14), badgeCx + 38f, rowCy + 10f, itemPaint)
             }
         }
 
-        // 6. Divider + Minutes Listened & Audio Persona Footer inside Card
-        val dividerY = listStartY + 485f
+        drawRankColumn(leftPanel, summary.topArtists.map { it.name })
+        drawRankColumn(rightPanel, summary.topSongs.map { it.title })
+
+        // 7. Divider + Centered 3-Stat Triad Footer inside Card
+        val dividerY = panelBottom + 46f
         val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             strokeWidth = 3f
-            color = (0x38 shl 24) or (edition.subTextHex.toInt() and 0x00FFFFFF)
+            color = (0x3A shl 24) or (subHexColor and 0x00FFFFFF)
         }
-        canvas.drawLine(innerLeft, dividerY, innerRight, dividerY, divPaint)
+        canvas.drawLine(innerLeft + 24f, dividerY, innerRight - 24f, dividerY, divPaint)
 
-        val statLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.subTextHex.toInt()
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
+        val cellW = (innerRight - innerLeft) / 3f
+        val vSepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = 2.5f
+            color = (0x34 shl 24) or (subHexColor and 0x00FFFFFF)
         }
-        val statBigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.textHex.toInt()
-            textSize = 96f
+        val triadTopY = dividerY + 46f
+        val triadBottomY = triadTopY + 126f
+        canvas.drawLine(innerLeft + cellW, triadTopY + 16f, innerLeft + cellW, triadBottomY - 12f, vSepPaint)
+        canvas.drawLine(innerLeft + cellW * 2f, triadTopY + 16f, innerLeft + cellW * 2f, triadBottomY - 12f, vSepPaint)
+
+        val statValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textHexColor
+            textSize = 60f
             typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
         }
+        val statCapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = subHexColor
+            textSize = 24f
+            letterSpacing = 0.06f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+
+        val col1X = innerLeft + cellW * 0.5f
         val minsFormatted = java.text.NumberFormat.getIntegerInstance().format(summary.totalMinutes)
-        canvas.drawText("MINUTES LISTENED", innerLeft, dividerY + 66f, statLabelPaint)
-        canvas.drawText(minsFormatted, innerLeft, dividerY + 168f, statBigPaint)
+        canvas.drawText(minsFormatted, col1X, triadTopY + 72f, statValuePaint)
+        canvas.drawText("MINUTES", col1X, triadTopY + 114f, statCapPaint)
 
-        val personaRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.subTextHex.toInt()
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.RIGHT
-        }
-        val personaValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.textHex.toInt()
-            textSize = 42f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.RIGHT
-        }
-        canvas.drawText("AUDIO AURA", innerRight, dividerY + 102f, personaRightPaint)
-        canvas.drawText(summary.persona.title, innerRight, dividerY + 162f, personaValPaint)
+        val col2X = innerLeft + cellW * 1.5f
+        val midValue = if (summary.streakDays > 0) "${summary.streakDays}d" else "${summary.uniqueSongsCount}"
+        val midLabel = if (summary.streakDays > 0) "STREAK" else "TRACKS"
+        canvas.drawText(midValue, col2X, triadTopY + 72f, statValuePaint)
+        canvas.drawText(midLabel, col2X, triadTopY + 114f, statCapPaint)
 
-        // 7. Outer Footer Mark
+        val col3X = innerLeft + cellW * 2.5f
+        val auraPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textHexColor
+            textSize = 33f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val auraLayout = StaticLayout.Builder
+            .obtain(summary.persona.title, 0, summary.persona.title.length, auraPaint, (cellW - 24f).toInt().coerceAtLeast(100))
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(2)
+            .build()
+        canvas.save()
+        canvas.translate(col3X - auraLayout.width / 2f, triadTopY + 16f + ((64f - auraLayout.height).coerceAtLeast(0f) / 2f))
+        auraLayout.draw(canvas)
+        canvas.restore()
+        canvas.drawText("AUDIO AURA", col3X, triadTopY + 114f, statCapPaint)
+
+        val innerMark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = subHexColor
+            alpha = 185
+            textSize = 24f
+            letterSpacing = 0.08f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("swaara.devs.li", centerX, sheetBottom - 40f, innerMark)
+
+        // 8. Outer Footer Mark
         val outerFooter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = edition.textHex.toInt()
-            alpha = 200
+            color = textHexColor
+            alpha = 210
             textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("swaara.devs.li  •  A1 Swaara Wrap", width / 2f, height - 110f, outerFooter)
+        canvas.drawText("swaara.devs.li  •  A1 Swaara Wrap", centerX, height - 96f, outerFooter)
 
         bitmap
     }
@@ -1369,11 +1523,11 @@ object SwaaraStoryExporter {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        val (bgTop, bgBot, accentHex) = when (template.mood) {
-            WrappedMemeMood.ROAST -> Triple(0xFF210713.toInt(), 0xFF0A0810.toInt(), 0xFFFF3B6B.toInt())
-            WrappedMemeMood.FUNNY -> Triple(0xFF200A3C.toInt(), 0xFF0B0816.toInt(), 0xFFFFD60A.toInt())
-            WrappedMemeMood.SAD -> Triple(0xFF071026.toInt(), 0xFF130D24.toInt(), 0xFF74A4FF.toInt())
-            WrappedMemeMood.ALL -> Triple(0xFF14101A.toInt(), 0xFF0B0B11.toInt(), 0xFFD6FF38.toInt())
+        val (bgTop, bgBot, accentHex, glowHex) = when (template.mood) {
+            WrappedMemeMood.ROAST -> listOf(0xFF2B0718.toInt(), 0xFF0A0812.toInt(), 0xFFFF3B6B.toInt(), 0xFF6B1E48.toInt())
+            WrappedMemeMood.FUNNY -> listOf(0xFF200B3D.toInt(), 0xFF0A0B14.toInt(), 0xFFFFD60A.toInt(), 0xFF5D267D.toInt())
+            WrappedMemeMood.SAD -> listOf(0xFF081635.toInt(), 0xFF080A14.toInt(), 0xFF6AA6FF.toInt(), 0xFF2B4380.toInt())
+            WrappedMemeMood.ALL -> listOf(0xFF200B3D.toInt(), 0xFF0A0B14.toInt(), 0xFFD6FF38.toInt(), 0xFF3E4C1E.toInt())
         }
         val (moodBadge, moodStamp) = when (template.mood) {
             WrappedMemeMood.ROAST -> "BAWAAL ROAST" to "NO MERCY"
@@ -1392,6 +1546,18 @@ object SwaaraStoryExporter {
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                width * 0.5f,
+                height * 0.45f,
+                width * 0.72f,
+                intArrayOf((0x68 shl 24) or (glowHex and 0x00FFFFFF), 0x00000000),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(width * 0.5f, height * 0.45f, width * 0.72f, glowPaint)
+
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentHex
             textSize = 32f
@@ -1400,7 +1566,7 @@ object SwaaraStoryExporter {
             letterSpacing = 0.08f
         }
         val moodTag = if (template.mood == WrappedMemeMood.ALL) "DESI MEME WRAP" else "${template.mood.label.uppercase()} WRAP"
-        canvas.drawText("A1 SWAARA  •  $moodTag ${summary.year}", width / 2f, 210f, headerPaint)
+        canvas.drawText("A1 SWAARA  •  $moodTag ${summary.year}", width / 2f, 200f, headerPaint)
 
         val cardLeft = 72f
         val cardRight = width - 72f
@@ -1410,14 +1576,14 @@ object SwaaraStoryExporter {
 
         val isCinema = cardStyle == WrappedMemeCardStyle.CINEMA_DARK
         val topPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isCinema) 0xFFFFFFFF.toInt() else 0xFF111116.toInt()
+            color = if (isCinema) 0xFFFFFFFF.toInt() else 0xFF121118.toInt()
             textSize = 42f
             typeface = Typeface.DEFAULT_BOLD
         }
         val topText = topCaption.trim().ifBlank { template.topCaption }
         @Suppress("DEPRECATION")
         val topLayout = StaticLayout.Builder.obtain(topText, 0, topText.length, topPaint, availTextW)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setLineSpacing(6f, 1.0f)
             .build()
 
@@ -1435,55 +1601,57 @@ object SwaaraStoryExporter {
         val fitScale = minOf(boxW / memeW, maxBoxH / memeH)
         val drawImgW = memeW * fitScale
         val drawImgH = memeH * fitScale
-        val boxH = drawImgH.coerceIn(380f, maxBoxH)
+        val boxH = drawImgH.coerceIn(440f, maxBoxH)
 
-        val statText = "${summary.streakDays}d • ${summary.peakHourLabel}"
+        val statText = "${summary.streakDays}d Streak • ${summary.peakHourLabel}"
+        val timeframeSuffix = if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label
         val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = when (cardStyle) {
                 WrappedMemeCardStyle.WRAPPED_CLASH -> 0xFFD6FF38.toInt()
-                WrappedMemeCardStyle.VIRAL_POST -> 0xFF6B6B7A.toInt()
-                WrappedMemeCardStyle.CINEMA_DARK -> 0xB8FFFFFF.toInt()
+                WrappedMemeCardStyle.VIRAL_POST -> 0xFF14131A.toInt()
+                WrappedMemeCardStyle.CINEMA_DARK -> 0xFFFFFFFF.toInt()
             }
-            textSize = 23f
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.RIGHT
+            textAlign = Paint.Align.CENTER
         }
-        val statReserveW = pillTextPaint.measureText(statText) + 46f
 
         val botPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isCinema) 0xFFFFE59E.toInt() else 0xFF2D2D38.toInt()
-            textSize = 30f
+            color = if (isCinema) 0xFFFFE59E.toInt() else 0xFF1F1D28.toInt()
+            textSize = 31f
             typeface = Typeface.DEFAULT_BOLD
         }
         val botText = bottomCaption.trim().ifBlank { template.bottomCaption }
         @Suppress("DEPRECATION")
-        val botLayout = StaticLayout.Builder.obtain(botText, 0, botText.length, botPaint, (availTextW - statReserveW).toInt().coerceAtLeast(180))
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        val botLayout = StaticLayout.Builder.obtain(botText, 0, botText.length, botPaint, availTextW - 32)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(2)
             .build()
 
         val topBarH = when (cardStyle) {
-            WrappedMemeCardStyle.WRAPPED_CLASH -> 78f
+            WrappedMemeCardStyle.WRAPPED_CLASH -> 82f
             WrappedMemeCardStyle.VIRAL_POST -> 124f
             WrappedMemeCardStyle.CINEMA_DARK -> 92f
         }
-        val cardHeight = topBarH + 28f + topLayout.height + 28f + boxH + 28f + botLayout.height + 52f
-        val cardTop = ((height - cardHeight) / 2f).coerceIn(240f, 520f)
+        val footerPanelH = botLayout.height + 92f
+        val cardHeight = topBarH + 30f + topLayout.height + 28f + boxH + 26f + footerPanelH + 32f
+        val cardTop = ((height - cardHeight) / 2f).coerceIn(220f, 480f)
         val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardHeight)
 
         val cardBgColor = when (cardStyle) {
             WrappedMemeCardStyle.WRAPPED_CLASH -> 0xFFFCFCFE.toInt()
             WrappedMemeCardStyle.VIRAL_POST -> 0xFFFFFDF8.toInt()
-            WrappedMemeCardStyle.CINEMA_DARK -> 0xFF121017.toInt()
+            WrappedMemeCardStyle.CINEMA_DARK -> 0xFF151022.toInt()
         }
-        canvas.drawRoundRect(cardRect, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardBgColor })
+        canvas.drawRoundRect(cardRect, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardBgColor })
         canvas.drawRoundRect(
             cardRect,
-            44f,
-            44f,
+            48f,
+            48f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 5f else 3f
-                color = if (cardStyle == WrappedMemeCardStyle.VIRAL_POST) 0x24000000 else accentHex
+                color = if (cardStyle == WrappedMemeCardStyle.VIRAL_POST) 0x2A000000 else accentHex
             }
         )
 
@@ -1491,7 +1659,7 @@ object SwaaraStoryExporter {
         when (cardStyle) {
             WrappedMemeCardStyle.WRAPPED_CLASH -> {
                 val clipPath = Path().apply {
-                    addRoundRect(RectF(cardLeft, cardTop, cardRight, cardTop + topBarH), floatArrayOf(44f, 44f, 44f, 44f, 0f, 0f, 0f, 0f), Path.Direction.CW)
+                    addRoundRect(RectF(cardLeft, cardTop, cardRight, cardTop + topBarH), floatArrayOf(48f, 48f, 48f, 48f, 0f, 0f, 0f, 0f), Path.Direction.CW)
                 }
                 canvas.save()
                 canvas.clipPath(clipPath)
@@ -1499,21 +1667,19 @@ object SwaaraStoryExporter {
                 canvas.restore()
 
                 val barInk = if (template.mood == WrappedMemeMood.ROAST) 0xFFFFFFFF.toInt() else 0xFF111114.toInt()
-                val ribbonLeft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                val headerBannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = barInk
                     textSize = 27f
                     typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.CENTER
                 }
-                canvas.drawText("$moodBadge  •  ${template.title.uppercase()}", cardLeft + textPad, cardTop + 49f, ribbonLeft)
-
-                val stampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = barInk
-                    textSize = 25f
-                    typeface = Typeface.DEFAULT_BOLD
-                    textAlign = Paint.Align.RIGHT
-                }
-                canvas.drawText(moodStamp, cardRight - textPad, cardTop + 49f, stampPaint)
-                yCursor += topBarH + 28f
+                canvas.drawText(
+                    "$moodBadge  •  ${template.title.uppercase()}  •  $moodStamp",
+                    width / 2f,
+                    cardTop + 51f,
+                    headerBannerPaint
+                )
+                yCursor += topBarH + 30f
             }
             WrappedMemeCardStyle.VIRAL_POST -> {
                 val avCx = cardLeft + textPad + 34f
@@ -1534,7 +1700,7 @@ object SwaaraStoryExporter {
                     typeface = Typeface.DEFAULT_BOLD
                 })
                 canvas.drawText("$effectiveOrigin  •  ${summary.totalMinutes} mins", cardLeft + textPad + 86f, cardTop + 92f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFF6A6A7A.toInt()
+                    color = 0xFF5D5D6E.toInt()
                     textSize = 24f
                     typeface = Typeface.DEFAULT_BOLD
                 })
@@ -1547,20 +1713,17 @@ object SwaaraStoryExporter {
                 yCursor += topBarH + 20f
             }
             WrappedMemeCardStyle.CINEMA_DARK -> {
-                val tagRect = RectF(cardLeft + textPad, cardTop + 28f, cardLeft + textPad + 270f, cardTop + 76f)
-                canvas.drawRoundRect(tagRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentHex })
-                canvas.drawText(moodBadge, tagRect.centerX(), tagRect.centerY() + 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFF111114.toInt()
-                    textSize = 24f
+                val tagText = "$moodBadge  •  $effectiveOrigin"
+                val cinemaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (template.mood == WrappedMemeMood.ROAST) 0xFFFFFFFF.toInt() else 0xFF111114.toInt()
+                    textSize = 25f
                     typeface = Typeface.DEFAULT_BOLD
                     textAlign = Paint.Align.CENTER
-                })
-                canvas.drawText(effectiveOrigin, cardRight - textPad, cardTop + 62f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xB8FFFFFF.toInt()
-                    textSize = 26f
-                    typeface = Typeface.DEFAULT_BOLD
-                    textAlign = Paint.Align.RIGHT
-                })
+                }
+                val tagW = (cinemaPaint.measureText(tagText) + 64f).coerceAtMost(cardW - 80f)
+                val tagRect = RectF(width / 2f - tagW / 2f, cardTop + 26f, width / 2f + tagW / 2f, cardTop + 76f)
+                canvas.drawRoundRect(tagRect, 99f, 99f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentHex })
+                canvas.drawText(tagText, width / 2f, tagRect.centerY() + 9f, cinemaPaint)
                 yCursor += topBarH + 24f
             }
         }
@@ -1571,11 +1734,28 @@ object SwaaraStoryExporter {
         canvas.restore()
         yCursor += topLayout.height + 28f
 
-        // Dark theater matte container preserving 100% uncropped aspect ratio of tall or wide memes
+        // Ambient scene-filled media container (removes solid black pillarboxes while preserving uncropped subtitles)
         val boxLeft = cardLeft + 22f
         val boxRect = RectF(boxLeft, yCursor, boxLeft + boxW, yCursor + boxH)
-        canvas.drawRoundRect(boxRect, 24f, 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0C0C11.toInt() })
+        canvas.drawRoundRect(boxRect, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF12101A.toInt() })
         if (rawMemeBmp != null) {
+            val boxClip = Path().apply { addRoundRect(boxRect, 28f, 28f, Path.Direction.CW) }
+            canvas.save()
+            canvas.clipPath(boxClip)
+
+            val coverScale = maxOf(boxW / memeW, boxH / memeH)
+            val bgW = memeW * coverScale
+            val bgH = memeH * coverScale
+            val bgDst = RectF(
+                boxRect.centerX() - bgW / 2f,
+                boxRect.centerY() - bgH / 2f,
+                boxRect.centerX() + bgW / 2f,
+                boxRect.centerY() + bgH / 2f
+            )
+            val ambientPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 105 }
+            canvas.drawBitmap(rawMemeBmp, Rect(0, 0, rawMemeBmp.width, rawMemeBmp.height), bgDst, ambientPaint)
+            canvas.drawRect(boxRect, Paint().apply { color = 0x520A0810 })
+
             val imgLeft = boxRect.centerX() - drawImgW / 2f
             val imgTop = boxRect.centerY() - drawImgH / 2f
             val imgDst = RectF(imgLeft, imgTop, imgLeft + drawImgW, imgTop + drawImgH)
@@ -1583,21 +1763,38 @@ object SwaaraStoryExporter {
             canvas.drawBitmap(roundedMeme, Rect(0, 0, roundedMeme.width, roundedMeme.height), imgDst, Paint(Paint.FILTER_BITMAP_FLAG))
             if (roundedMeme !== rawMemeBmp) roundedMeme.recycle()
             rawMemeBmp.recycle()
+            canvas.restore()
         }
-        yCursor += boxH + 28f
+        yCursor += boxH + 26f
+
+        val footerBoxRect = RectF(cardLeft + 28f, yCursor, cardRight - 28f, yCursor + footerPanelH)
+        canvas.drawRoundRect(
+            footerBoxRect,
+            24f,
+            24f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isCinema) 0x1CFFFFFF else (0x1C shl 24) or (accentHex and 0x00FFFFFF)
+            }
+        )
 
         canvas.save()
-        canvas.translate(cardLeft + textPad, yCursor)
+        canvas.translate(cardLeft + textPad + 16f, yCursor + 18f)
         botLayout.draw(canvas)
         canvas.restore()
 
-        val footerPillPadX = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 18f else 0f
-        if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) {
-            val pillW = statText.let { pillTextPaint.measureText(it) } + footerPillPadX * 2f
-            val pillRect = RectF(cardRight - textPad - pillW, yCursor - 4f, cardRight - textPad, yCursor + 36f)
-            canvas.drawRoundRect(pillRect, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111116.toInt() })
+        val pillCy = yCursor + 18f + botLayout.height + 38f
+        val pillLabel = "$statText  •  $timeframeSuffix"
+        val pillW = pillTextPaint.measureText(pillLabel) + 52f
+        val pillRect = RectF(width / 2f - pillW / 2f, pillCy - 23f, width / 2f + pillW / 2f, pillCy + 23f)
+        val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = when (cardStyle) {
+                WrappedMemeCardStyle.WRAPPED_CLASH -> 0xFF111116.toInt()
+                WrappedMemeCardStyle.VIRAL_POST -> (0x28 shl 24) or (accentHex and 0x00FFFFFF)
+                WrappedMemeCardStyle.CINEMA_DARK -> (0x2E shl 24) or (accentHex and 0x00FFFFFF)
+            }
         }
-        canvas.drawText(statText, cardRight - textPad - footerPillPadX, yCursor + 25f, pillTextPaint)
+        canvas.drawRoundRect(pillRect, 99f, 99f, pillBgPaint)
+        canvas.drawText(pillLabel, width / 2f, pillCy + 8f, pillTextPaint)
 
         val originPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentHex
@@ -1606,7 +1803,7 @@ object SwaaraStoryExporter {
             textAlign = Paint.Align.CENTER
         }
         val originLabel = if (!originLabelOverride.isNullOrBlank()) effectiveOrigin else "${template.title} (${template.originShow})"
-        canvas.drawText(originLabel, width / 2f, cardRect.bottom + 76f, originPaint)
+        canvas.drawText(originLabel, width / 2f, cardRect.bottom + 72f, originPaint)
 
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFDADAE6.toInt()
@@ -1615,7 +1812,7 @@ object SwaaraStoryExporter {
             textAlign = Paint.Align.CENTER
         }
         val topSongTitle = summary.topSongs.firstOrNull()?.title?.take(24) ?: "A1 Swaara"
-        canvas.drawText("#1 $topSongTitle  •  ${summary.totalMinutes} mins  •  swaara.devs.li", width / 2f, height - 110f, footerPaint)
+        canvas.drawText("#1 $topSongTitle  •  ${summary.totalMinutes} mins  •  swaara.devs.li", width / 2f, height - 96f, footerPaint)
 
         bitmap
     }

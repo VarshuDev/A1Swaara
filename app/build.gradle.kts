@@ -64,7 +64,7 @@ android {
         minSdk = 23
         targetSdk = 36
 
-        versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 11
+        versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 12
         versionName = providers.gradleProperty("version").get()
 
         multiDexEnabled = true

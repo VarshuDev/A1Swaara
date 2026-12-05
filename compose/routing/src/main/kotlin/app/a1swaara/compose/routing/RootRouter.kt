@@ -65,6 +65,7 @@ class RootRouter : Router {
     private inline fun route(block: RouteHandlerScope.() -> Unit?) = current?.block() ?: Unit
 
     var current: RouteHandlerScope? by mutableStateOf(null)
+    var activeChild: Route? by mutableStateOf(null)
 
     override val pop = {
         route {
@@ -189,6 +190,10 @@ private fun RouteHandler(
     )
 
     val transitionState = remember { SeekableTransitionState(child) }
+
+    LaunchedEffect(child) {
+        router.activeChild = child
+    }
 
     if (predictiveBackProgress == null) LaunchedEffect(child) {
         if (transitionState.currentState != child) transitionState.animateTo(child)

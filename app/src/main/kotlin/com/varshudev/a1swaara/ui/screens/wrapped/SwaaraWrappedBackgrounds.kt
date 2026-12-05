@@ -24,10 +24,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
+import com.varshudev.a1swaara.wrapped.WrappedMemeMood
 import com.varshudev.a1swaara.wrapped.WrappedPosterEdition
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 private data class SparkSeed(
@@ -36,6 +38,16 @@ private data class SparkSeed(
     val radiusDp: Float,
     val speed: Float,
     val phase: Float
+)
+
+private data class MemeBgPalette(
+    val bgStart: Color,
+    val bgMid: Color,
+    val bgEnd: Color,
+    val glowA: Color,
+    val glowB: Color,
+    val ribbonColor: Color,
+    val sparkColor: Color
 )
 
 /**
@@ -48,7 +60,8 @@ private data class SparkSeed(
 fun SwaaraWrappedSlideBackground(
     slideIndex: Int,
     posterEdition: WrappedPosterEdition,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    memeMood: WrappedMemeMood = WrappedMemeMood.ALL
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "wrapped_bg_motion")
     val phase by infiniteTransition.animateFloat(
@@ -88,40 +101,49 @@ fun SwaaraWrappedSlideBackground(
 
         when (slideIndex) {
             0 -> {
-                // Slide 1: Ink Obsidian + Glowing Lime highlight + Swirling Neon S-Ribbons + Sparks
+                // Slide 0: Varshan Studio Opener — Deep Radial Void + 3D Hyperspace Tunnel + Neon Ribbons
+                val cx = w * 0.5f
+                val cy = h * 0.36f
                 drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFF100B1E), Color(0xFF0B0B11), Color(0xFF0B1D26)),
-                        start = Offset.Zero,
-                        end = Offset(w, h)
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF1F103D), Color(0xFF090812), Color(0xFF040308)),
+                        center = Offset(cx, cy),
+                        radius = h * 0.78f
                     )
                 )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0x55D6FF38), Color.Transparent),
-                        center = Offset(w * 0.85f, h * 0.18f),
-                        radius = w * 0.6f
-                    ),
-                    center = Offset(w * 0.85f, h * 0.18f),
-                    radius = w * 0.6f
+
+                // Continuous 3D Hyperspace Tunnel Stars
+                val tunnelColors = listOf(
+                    Color(0xFFD6FF38),
+                    Color(0xFF20CFFF),
+                    Color(0xFFFF2DAA),
+                    Color(0xFFFFFFFF),
+                    Color(0xFF9D5CFF)
                 )
-
-                drawWaveRibbon(h * 0.16f, 44.dp.toPx(), 0.011f, phase, Color(0xB88B35FF), 64.dp.toPx())
-                drawWaveRibbon(h * 0.22f, 38.dp.toPx(), 0.012f, phase + 0.45f, Color(0xEBD6FF38), 32.dp.toPx())
-                drawWaveRibbon(h * 0.82f, 48.dp.toPx(), 0.010f, -phase * 0.9f, Color(0x8CFF2DAA), 68.dp.toPx())
-                drawWaveRibbon(h * 0.88f, 36.dp.toPx(), 0.013f, -phase * 0.9f + 0.5f, Color(0xD920CFFF), 28.dp.toPx())
-
-                val norm = phase / (2f * PI.toFloat())
-                for (s in sparks) {
-                    val yFrac = (1f + s.yFraction - (norm * s.speed) % 1f) % 1f
-                    val driftX = s.xFraction * w + sin(phase + s.phase) * 10.dp.toPx()
-                    val alpha = 0.25f + 0.45f * abs(sin(phase + s.phase))
-                    drawCircle(
-                        color = Color(0xFFD6FF38).copy(alpha = alpha),
-                        radius = s.radiusDp.dp.toPx(),
-                        center = Offset(driftX, yFrac * h)
+                val tNorm = phase / (2f * PI.toFloat())
+                for (i in 0 until 72) {
+                    val ang = ((i * 137.508f) % 360f) * (PI.toFloat() / 180f)
+                    val baseR = 0.14f + ((i * 29) % 100) / 115f
+                    val sx = cos(ang) * baseR
+                    val sy = sin(ang) * baseR
+                    val speed = 1f + (i % 4) * 0.35f
+                    val z = ((1f + ((i * 73) % 100) / 100f - (tNorm * speed) % 1f) % 1f)
+                    val zPrev = (z + 0.085f).coerceAtMost(1f)
+                    val p1 = 0.30f / z.coerceAtLeast(0.06f)
+                    val p2 = 0.30f / zPrev.coerceAtLeast(0.06f)
+                    val streakColor = tunnelColors[i % tunnelColors.size]
+                    drawLine(
+                        color = streakColor.copy(alpha = ((1f - z) * 0.58f).coerceIn(0f, 1f)),
+                        start = Offset(cx + sx * w * p2, cy + sy * w * p2),
+                        end = Offset(cx + sx * w * p1, cy + sy * w * p1),
+                        strokeWidth = ((1f - z) * 2.8.dp.toPx()).coerceAtLeast(1f),
+                        cap = StrokeCap.Round
                     )
                 }
+
+                drawWaveRibbon(h * 0.13f, 36.dp.toPx(), 0.011f, phase, Color(0x6B8B35FF), 54.dp.toPx())
+                drawWaveRibbon(h * 0.87f, 34.dp.toPx(), 0.012f, -phase * 0.9f, Color(0x52FF2DAA), 48.dp.toPx())
+                drawWaveRibbon(h * 0.92f, 26.dp.toPx(), 0.013f, -phase * 0.9f + 0.5f, Color(0x7020CFFF), 22.dp.toPx())
             }
 
             1 -> {
@@ -347,24 +369,73 @@ fun SwaaraWrappedSlideBackground(
             }
 
             8 -> {
-                // Slide 8: Desi Cinema Spotlight Backdrop (Indian Meme Templates)
+                // Slide 8: Mood-Reactive Electric Desi Cinema Spotlight Backdrop
+                val (bgStart, bgMid, bgEnd, glowA, glowB, ribbonColor, sparkColor) = when (memeMood) {
+                    WrappedMemeMood.ROAST -> MemeBgPalette(
+                        Color(0xFF2B0718),
+                        Color(0xFF15081B),
+                        Color(0xFF0A0812),
+                        Color(0x6BFF2E6E),
+                        Color(0x45FF9F1C),
+                        Color(0x52FF3B6B),
+                        Color(0xFFFF6B95)
+                    )
+                    WrappedMemeMood.SAD -> MemeBgPalette(
+                        Color(0xFF081635),
+                        Color(0xFF100C28),
+                        Color(0xFF080A14),
+                        Color(0x5E4E8BFF),
+                        Color(0x44A06BFF),
+                        Color(0x4874A4FF),
+                        Color(0xFFA8C6FF)
+                    )
+                    else -> MemeBgPalette(
+                        Color(0xFF200B3D),
+                        Color(0xFF110A24),
+                        Color(0xFF0A0B14),
+                        Color(0x52FFD166),
+                        Color(0x48FF3D9A),
+                        Color(0x48FFD166),
+                        Color(0xFFFFD166)
+                    )
+                }
+
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFF140D0B), Color(0xFF161221), Color(0xFF0A0A10)),
+                        colors = listOf(bgStart, bgMid, bgEnd),
                         start = Offset.Zero,
                         end = Offset(w, h)
                     )
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x40FFD166), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.36f),
-                        radius = w * 0.75f
+                        colors = listOf(glowA, Color.Transparent),
+                        center = Offset(w * 0.24f, h * 0.28f),
+                        radius = w * 0.78f
                     ),
-                    center = Offset(w * 0.5f, h * 0.36f),
-                    radius = w * 0.75f
+                    center = Offset(w * 0.24f, h * 0.28f),
+                    radius = w * 0.78f
                 )
-                drawWaveRibbon(h * 0.90f, 18.dp.toPx(), 0.013f, phase * 0.7f, Color(0x3DFF9F1C), 24.dp.toPx())
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowB, Color.Transparent),
+                        center = Offset(w * 0.80f, h * 0.72f),
+                        radius = w * 0.72f
+                    ),
+                    center = Offset(w * 0.80f, h * 0.72f),
+                    radius = w * 0.72f
+                )
+                drawWaveRibbon(h * 0.16f, 22.dp.toPx(), 0.012f, phase * 0.6f, ribbonColor.copy(alpha = 0.28f), 36.dp.toPx())
+                drawWaveRibbon(h * 0.86f, 24.dp.toPx(), 0.013f, -phase * 0.75f, ribbonColor.copy(alpha = 0.34f), 26.dp.toPx())
+
+                for (s in sparks) {
+                    val twinkle = 0.18f + 0.52f * abs(sin(phase * 1.2f + s.phase))
+                    drawCircle(
+                        color = sparkColor.copy(alpha = twinkle),
+                        radius = s.radiusDp.dp.toPx(),
+                        center = Offset(s.xFraction * w, s.yFraction * h)
+                    )
+                }
             }
 
             9 -> {
@@ -400,6 +471,111 @@ fun SwaaraWrappedSlideBackground(
                         color = Color.White.copy(alpha = twinkle),
                         radius = 1.6.dp.toPx(),
                         center = Offset(s.xFraction * w, ((s.yFraction + 0.12f) % 1f) * h)
+                    )
+                }
+            }
+
+            11 -> {
+                // Slide 11: Concert Arena Finale — Volumetric Spotlights, 3D Synthwave Grid Floor & Festival Embers
+                val cx = w * 0.5f
+                val horizonY = h * 0.67f
+                val tNorm = phase / (2f * PI.toFloat())
+
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFF070512),
+                            0.58f to Color(0xFF140824),
+                            0.70f to Color(0xFF290C36),
+                            1.0f to Color(0xFF06050D)
+                        ),
+                        startY = 0f,
+                        endY = h
+                    )
+                )
+
+                // Sweeping Volumetric Concert Spotlights
+                val sway1 = sin(phase * 1.15f) * w * 0.22f
+                val leftCone = Path().apply {
+                    moveTo(w * 0.12f, -10f)
+                    lineTo(w * 0.22f, -10f)
+                    lineTo(cx + sway1 + w * 0.26f, horizonY + 40f)
+                    lineTo(cx + sway1 - w * 0.26f, horizonY + 40f)
+                    close()
+                }
+                drawPath(
+                    path = leftCone,
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0x3CD6FF38), Color.Transparent),
+                        start = Offset(w * 0.15f, 0f),
+                        end = Offset(cx + sway1, horizonY)
+                    )
+                )
+
+                val sway2 = cos(phase * 0.95f) * w * 0.22f
+                val rightCone = Path().apply {
+                    moveTo(w * 0.78f, -10f)
+                    lineTo(w * 0.88f, -10f)
+                    lineTo(cx + sway2 + w * 0.26f, horizonY + 40f)
+                    lineTo(cx + sway2 - w * 0.26f, horizonY + 40f)
+                    close()
+                }
+                drawPath(
+                    path = rightCone,
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0x3CFF2DAA), Color.Transparent),
+                        start = Offset(w * 0.85f, 0f),
+                        end = Offset(cx + sway2, horizonY)
+                    )
+                )
+
+                // Horizon Neon Flare
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x70FF2DAA), Color(0x388B35FF), Color.Transparent),
+                        center = Offset(cx, horizonY),
+                        radius = w * 0.65f
+                    ),
+                    center = Offset(cx, horizonY),
+                    radius = w * 0.65f
+                )
+
+                // Perspective Stage spokes (from horizonY down to h)
+                for (i in -7..7) {
+                    drawLine(
+                        color = Color(0x5220CFFF),
+                        start = Offset(cx + i * (w * 0.045f), horizonY),
+                        end = Offset(cx + i * (w * 0.28f), h + 10f),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+                }
+
+                // Scrolling Depth Horizon Rungs
+                for (j in 0 until 9) {
+                    val z = ((j / 9f + tNorm * 2.2f) % 1f)
+                    val y = horizonY + z.pow(2.2f) * (h - horizonY)
+                    drawLine(
+                        color = Color(0xFFFF2DAA).copy(alpha = (z * 0.42f).coerceIn(0f, 1f)),
+                        start = Offset(0f, y),
+                        end = Offset(w, y),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+                }
+
+                // Rising Golden-Lime & Cyan Festival Embers
+                for (i in 0 until 28) {
+                    val fx = ((i * 53 + 11) % 100) / 100f * w + sin(phase * 2f + i) * 10.dp.toPx()
+                    val fy = (1f - ((i * 0.07f + tNorm * 1.6f) % 1f)) * h
+                    val a = (0.25f + 0.55f * abs(sin(phase * 2.5f + i))).coerceIn(0f, 1f)
+                    val color = when (i % 3) {
+                        0 -> Color(0xFFD6FF38)
+                        1 -> Color(0xFF20CFFF)
+                        else -> Color(0xFFFF2DAA)
+                    }
+                    drawCircle(
+                        color = color.copy(alpha = a),
+                        radius = (1.4f + (i % 3) * 0.9f).dp.toPx(),
+                        center = Offset(fx, fy)
                     )
                 }
             }

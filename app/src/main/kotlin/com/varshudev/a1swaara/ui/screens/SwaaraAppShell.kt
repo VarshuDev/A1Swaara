@@ -142,8 +142,9 @@ fun SwaaraAppShell() {
     CompositionLocalProvider(LocalOpenNowPlaying provides openNowPlaying) {
         ProvideRootRouter {
             val rootRouter = LocalRouteHandler.current
-            val hasActiveRoute = rootRouter?.current?.child != null
-            val isFullScreenWrapped = rootRouter?.current?.child == wrappedRoute
+            val activeChildRoute = rootRouter?.activeChild ?: rootRouter?.current?.child
+            val hasActiveRoute = activeChildRoute != null
+            val isFullScreenWrapped = activeChildRoute == wrappedRoute
             val isFullScreenWrappedState by rememberUpdatedState(isFullScreenWrapped)
 
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -260,6 +261,11 @@ fun SwaaraAppShell() {
             }
 
             var bottomChromeHeightPx by remember { mutableIntStateOf(0) }
+            LaunchedEffect(isFullScreenWrapped) {
+                if (isFullScreenWrapped) {
+                    bottomChromeHeightPx = 0
+                }
+            }
             val density = LocalDensity.current
             val baseInsets = LocalPlayerAwareWindowInsets.current
             val shellAwareInsets = remember(baseInsets, bottomChromeHeightPx, density) {

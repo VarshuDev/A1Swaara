@@ -1,8 +1,13 @@
 package com.varshudev.a1swaara.ui.screens.wrapped
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -63,6 +68,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +84,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,6 +95,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,9 +133,10 @@ import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
-private const val TOTAL_WRAPPED_SLIDES = 11
+private const val TOTAL_WRAPPED_SLIDES = 12
 private const val SLIDE_DURATION_MS = 6500L
 
 @Composable
@@ -172,6 +182,10 @@ fun SwaaraWrappedScreen(
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { TOTAL_WRAPPED_SLIDES })
     var slideProgress by remember { mutableFloatStateOf(0f) }
+    val isAutoPlayingState by rememberUpdatedState(isAutoPlaying)
+    val isHoldingState by rememberUpdatedState(isHoldingToPause)
+    val previewingSongIdState by rememberUpdatedState(previewingSongId)
+    val latestCurrentPage by rememberUpdatedState(pagerState.currentPage)
 
     LaunchedEffect(requestedTimeframe, initialYear) {
         isLoading = true
@@ -184,10 +198,11 @@ fun SwaaraWrappedScreen(
         isLoading = false
     }
 
-    // Story auto-advance timer (pauses on last slide, when holding, or while previewing audio)
-    LaunchedEffect(pagerState.currentPage, isAutoPlaying, isHoldingToPause, previewingSongId, isLoading) {
-        if (isLoading || pagerState.currentPage >= TOTAL_WRAPPED_SLIDES - 1) {
-            slideProgress = if (pagerState.currentPage >= TOTAL_WRAPPED_SLIDES - 1) 1f else slideProgress
+    // Keyed on settledPage so mid-animation currentPage updates (at 50% scroll) never cancel animateScrollToPage
+    LaunchedEffect(pagerState.settledPage, isLoading) {
+        val settled = pagerState.settledPage
+        if (isLoading || settled >= TOTAL_WRAPPED_SLIDES - 1) {
+            slideProgress = if (settled >= TOTAL_WRAPPED_SLIDES - 1) 1f else 0f
             return@LaunchedEffect
         }
         slideProgress = 0f
@@ -195,12 +210,12 @@ fun SwaaraWrappedScreen(
         var elapsed = 0L
         while (elapsed < SLIDE_DURATION_MS) {
             delay(stepMs)
-            if (isAutoPlaying && !isHoldingToPause && previewingSongId == null) {
+            if (isAutoPlayingState && !isHoldingState && previewingSongIdState == null) {
                 elapsed += stepMs
                 slideProgress = (elapsed.toFloat() / SLIDE_DURATION_MS).coerceIn(0f, 1f)
             }
         }
-        val next = pagerState.currentPage + 1
+        val next = settled + 1
         if (next < TOTAL_WRAPPED_SLIDES) {
             pagerState.animateScrollToPage(next)
         }
@@ -220,6 +235,23 @@ fun SwaaraWrappedScreen(
 
     val currentPage = pagerState.currentPage
     val isDarkHeaderInk = currentPage == 3 || (currentPage == 10 && posterEdition.isLightSurface)
+    val hostView = LocalView.current
+
+    // Match system status bar clock/battery ink to bright vs dark Wrap slides
+    DisposableEffect(isDarkHeaderInk, hostView) {
+        val window = generateSequence(hostView.context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>()
+            .firstOrNull()
+            ?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, hostView) }
+        val previousLightBars = controller?.isAppearanceLightStatusBars ?: false
+        if (controller != null) {
+            controller.isAppearanceLightStatusBars = isDarkHeaderInk
+        }
+        onDispose {
+            controller?.isAppearanceLightStatusBars = previousLightBars
+        }
+    }
 
     Box(
         modifier = modifier
@@ -292,14 +324,15 @@ fun SwaaraWrappedScreen(
             ) {
                 SwaaraWrappedSlideBackground(
                     slideIndex = currentPage,
-                    posterEdition = posterEdition
+                    posterEdition = posterEdition,
+                    memeMood = activeMemeTemplate?.mood ?: memeMoodFilter
                 )
 
                 // 2. Story Pager + Tap Left/Right/Hold Gesture Surface
                 Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(currentPage) {
+                    .pointerInput(Unit) {
                         detectTapGestures(
                             onPress = {
                                 isHoldingToPause = true
@@ -308,13 +341,14 @@ fun SwaaraWrappedScreen(
                             },
                             onTap = { offset ->
                                 val widthPx = size.width.toFloat().coerceAtLeast(1f)
-                                if (offset.x < widthPx * 0.28f && currentPage > 0) {
+                                val pageNow = latestCurrentPage
+                                if (offset.x < widthPx * 0.28f && pageNow > 0) {
                                     coroutineScope.launch {
-                                        pagerState.animateScrollToPage(currentPage - 1)
+                                        pagerState.animateScrollToPage(pageNow - 1)
                                     }
-                                } else if (offset.x > widthPx * 0.72f && currentPage < TOTAL_WRAPPED_SLIDES - 1) {
+                                } else if (offset.x > widthPx * 0.72f && pageNow < TOTAL_WRAPPED_SLIDES - 1) {
                                     coroutineScope.launch {
-                                        pagerState.animateScrollToPage(currentPage + 1)
+                                        pagerState.animateScrollToPage(pageNow + 1)
                                     }
                                 }
                             }
@@ -336,6 +370,10 @@ fun SwaaraWrappedScreen(
                             0 -> SlideIntro(
                                 summary = activeSummary,
                                 isActive = currentPage == 0,
+                                onEnterWrap = {
+                                    isAutoPlaying = true
+                                    coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                                },
                                 onJumpToSlide = { targetPage ->
                                     isAutoPlaying = false
                                     coroutineScope.launch { pagerState.animateScrollToPage(targetPage) }
@@ -533,7 +571,7 @@ fun SwaaraWrappedScreen(
                                 }
                             )
                             9 -> SlideAudioAura(summary = activeSummary, isActive = currentPage == 9)
-                            else -> SlideSharePoster(
+                            10 -> SlideSharePoster(
                                 summary = activeSummary,
                                 edition = posterEdition,
                                 exportAsVideoReel = exportAsVideoReel,
@@ -595,6 +633,34 @@ fun SwaaraWrappedScreen(
                                             context.toast("Saved $savedCount songs to Library playlists")
                                         }
                                     }
+                                }
+                            )
+                            else -> SlideOutroCredits(
+                                summary = activeSummary,
+                                isActive = currentPage == 11,
+                                isExporting = isExporting,
+                                onShareFinale = {
+                                    if (!isExporting) {
+                                        isAutoPlaying = false
+                                        isExporting = true
+                                        coroutineScope.launch {
+                                            try {
+                                                val captured = slideCaptureLayer.toImageBitmap().asAndroidBitmap()
+                                                SwaaraStoryExporter.shareWrappedSlideToInstagram(
+                                                    context = context,
+                                                    capturedSlide = captured,
+                                                    summary = activeSummary,
+                                                    edition = posterEdition
+                                                )
+                                            } finally {
+                                                isExporting = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onReplayWrap = {
+                                    isAutoPlaying = true
+                                    coroutineScope.launch { pagerState.animateScrollToPage(0) }
                                 }
                             )
                         }
@@ -691,7 +757,7 @@ fun SwaaraWrappedScreen(
                                     isExporting = true
                                     coroutineScope.launch {
                                         try {
-                                            if (currentPage == TOTAL_WRAPPED_SLIDES - 1) {
+                                            if (currentPage == 10) {
                                                 if (exportAsVideoReel) {
                                                     SwaaraStoryExporter.shareWrappedReelToInstagram(
                                                         context = context,
@@ -804,137 +870,300 @@ fun SwaaraWrappedScreen(
 private fun SlideIntro(
     summary: SwaaraWrappedSummary,
     isActive: Boolean,
+    onEnterWrap: () -> Unit,
     onJumpToSlide: (Int) -> Unit
 ) {
-    val pulseTransition = rememberInfiniteTransition(label = "intro_cta")
-    val ctaScale by pulseTransition.animateFloat(
+    val infinite = rememberInfiniteTransition(label = "intro_studio")
+    val ctaScale by infinite.animateFloat(
         initialValue = 1f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
+        targetValue = 1.045f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "cta_scale"
     )
-    val avatarOrbit by pulseTransition.animateFloat(
+    val rotPhase by infinite.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "avatar_orbit"
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "orb_phase"
     )
-    val bobY by pulseTransition.animateFloat(
+    val sheenFrac by infinite.animateFloat(
+        initialValue = -0.3f,
+        targetValue = 1.3f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "intro_sheen"
+    )
+    val bobY by infinite.animateFloat(
         initialValue = -4f,
         targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "avatar_bob"
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "orb_bob"
     )
 
-    val revealScale = remember { Animatable(0.86f) }
+    val reveal = remember { Animatable(0f) }
+    val shockwave = remember { Animatable(0f) }
     LaunchedEffect(isActive) {
         if (isActive) {
-            revealScale.snapTo(0.86f)
-            revealScale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            reveal.snapTo(0f)
+            shockwave.snapTo(0f)
+            launch {
+                shockwave.animateTo(1f, tween(1150, easing = FastOutSlowInEasing))
+            }
+            reveal.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
             )
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Box(
-                modifier = Modifier
-                    .offset(y = bobY.dp)
-                    .size(82.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(82.dp)
-                        .rotate(avatarOrbit)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            Brush.sweepGradient(
-                                listOf(Color(0xFFD6FF38), Color(0xFF8B35FF), Color(0xFFFF2DAA), Color(0xFFD6FF38))
-                            )
-                        )
-                )
-                WrappedAvatarThumbnail(
-                    imageUrl = summary.listenerAvatarUrl,
-                    fallbackInitial = summary.listenerName.firstOrNull()?.uppercase() ?: "S",
-                    size = 72.dp,
-                    cornerRadius = 19.dp,
-                    borderColor = Color(0xFF0B0B11)
-                )
+    val spherePoints = remember {
+        buildList {
+            for (lat in -4..4) {
+                val phi = (lat / 5f) * (PI.toFloat() / 2f)
+                val rings = kotlin.math.max(6, kotlin.math.round(cos(phi) * 14f).toInt())
+                for (lon in 0 until rings) {
+                    add(phi to (lon.toFloat() / rings.toFloat()) * 2f * PI.toFloat())
+                }
             }
+        }
+    }
 
-            Column(modifier = Modifier.scale(revealScale.value)) {
-                Text(
-                    text = if (summary.isCommunityFallback) {
-                        "Welcome to Swaara, ${summary.listenerName}"
-                    } else {
-                        "Hey ${summary.listenerName}, your"
-                    },
-                    color = Color(0xFFE6E6F2),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (summary.isCommunityFallback) "Every\nListener" else "${summary.year}\nSwaara",
-                    color = Color.White,
-                    fontSize = 48.sp,
-                    lineHeight = 46.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1.5).sp
-                )
-                Text(
-                    text = if (summary.isCommunityFallback) "Global Wrap" else "Wrap",
-                    color = Color(0xFFD6FF38),
-                    fontSize = 48.sp,
-                    lineHeight = 46.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1.5).sp
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = if (summary.isCommunityFallback) {
-                        "Receipts, global hits & how everyone on A1 Swaara streamed together."
-                    } else {
-                        "Your top tracks, questionable loops & brutally honest Wrap roast are ready."
-                    },
-                    color = Color(0xFFE2E2F0),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 21.sp,
-                    modifier = Modifier.fillMaxWidth(0.86f)
-                )
+    val formattedMinutes = NumberFormat.getIntegerInstance().format(summary.totalMinutes)
+    val topArtistLabel = summary.topArtists.firstOrNull()?.name?.uppercase() ?: "A1 HITS"
+    val memePackLabel = "DESI x${summary.memeTemplates.size.coerceAtLeast(12)}"
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Ignition Shockwave Rings behind the 3D Audio Sphere
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val sp = shockwave.value
+            if (sp > 0f && sp < 1f) {
+                val center = Offset(size.width * 0.5f, size.height * 0.23f)
+                val maxR = size.width * 0.72f
+                listOf(
+                    0f to Color(0xFF20CFFF),
+                    0.08f to Color(0xFFFF2DAA),
+                    0.16f to Color(0xFFD6FF38)
+                ).forEach { (delayFrac, col) ->
+                    val rp = ((sp - delayFrac) / 0.84f).coerceIn(0f, 1f)
+                    if (rp > 0f && rp < 1f) {
+                        drawCircle(
+                            color = col.copy(alpha = (1f - rp) * 0.72f),
+                            radius = rp * maxR,
+                            center = center,
+                            style = Stroke(width = ((1f - rp) * 5.dp.toPx()).coerceAtLeast(1.dp.toPx()))
+                        )
+                    }
+                }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // 1. Rotating 3D Wireframe Sound Sphere + Central A1 Brand Seal (with discreet avatar corner badge)
+            Box(
+                modifier = Modifier
+                    .offset(y = bobY.dp)
+                    .size(146.dp)
+                    .scale((0.78f + 0.22f * reveal.value).coerceAtLeast(0.75f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val baseR = size.minDimension * 0.43f
+                    val rotY = rotPhase
+                    val rotX = sin(rotPhase * 0.6f) * 0.35f
+                    val cosY = cos(rotY)
+                    val sinY = sin(rotY)
+                    val cosX = cos(rotX)
+                    val sinX = sin(rotX)
+
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x668B35FF), Color(0x2820CFFF), Color.Transparent),
+                            center = Offset(cx, cy),
+                            radius = baseR * 1.45f
+                        ),
+                        center = Offset(cx, cy),
+                        radius = baseR * 1.45f
+                    )
+
+                    spherePoints.forEachIndexed { idx, (phi, theta) ->
+                        val beat = 1f + 0.13f * sin(rotPhase * 5f + phi * 4f + theta * 3f)
+                        val r = baseR * beat
+                        val x0 = r * cos(phi) * cos(theta)
+                        val y0 = r * sin(phi)
+                        val z0 = r * cos(phi) * sin(theta)
+
+                        val x1 = x0 * cosY - z0 * sinY
+                        val z1 = x0 * sinY + z0 * cosY
+                        val y2 = y0 * cosX - z1 * sinX
+                        val z2 = y0 * sinX + z1 * cosX
+
+                        val persp = 320f / (320f - z2)
+                        val depthAlpha = ((z2 + baseR) / (2f * baseR)).coerceIn(0f, 1f) * 0.85f + 0.15f
+                        val dotColor = when (idx % 3) {
+                            0 -> Color(0xFFD6FF38)
+                            1 -> Color(0xFF20CFFF)
+                            else -> Color(0xFFFF2DAA)
+                        }
+                        drawCircle(
+                            color = dotColor.copy(alpha = depthAlpha),
+                            radius = (2.3.dp.toPx() * persp).coerceAtLeast(1.2.dp.toPx()),
+                            center = Offset(cx + x1 * persp, cy + y2 * persp)
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xE60B0A12))
+                        .border(2.2.dp, Color(0xFFD6FF38), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "A1",
+                        color = Color(0xFFD6FF38),
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp
+                    )
+                }
+
+                if (!summary.listenerAvatarUrl.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = 14.dp)
+                    ) {
+                        WrappedAvatarThumbnail(
+                            imageUrl = summary.listenerAvatarUrl,
+                            fallbackInitial = summary.listenerName.firstOrNull()?.uppercase() ?: "S",
+                            size = 30.dp,
+                            cornerRadius = 15.dp,
+                            borderColor = Color(0xFFD6FF38)
+                        )
+                    }
+                }
+            }
+
+            // 2. Chromatic Extruded Title + Holographic Creator Credit Capsule ("APP & WRAP DESIGNED BY VARSHAN")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(
-                    text = "QUICK JUMP PACKS",
-                    color = Color(0xFFA0A0B8),
-                    fontSize = 10.sp,
+                    text = if (summary.isCommunityFallback) {
+                        "A1 SWAARA REPLAY • WELCOME ${summary.listenerName.uppercase()}"
+                    } else {
+                        "HEY ${summary.listenerName.uppercase()} • A1 SWAARA REPLAY"
+                    },
+                    color = Color(0xFFC2BEE0),
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.6.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+
+                val beamStop = sheenFrac.coerceIn(0.05f, 0.95f)
+                ChromaticHeroHeading(
+                    text = if (summary.isCommunityFallback) "${summary.year} WRAPPED" else "${summary.year} WRAPPED",
+                    fontSizeSp = 37f,
+                    echoOffsetDp = (2.2f + sin(rotPhase * 2f) * 1.1f),
+                    mainBrush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFFD6FF38),
+                            beamStop to Color.White,
+                            1.0f to Color(0xFFA6FF4D)
+                        )
+                    )
+                )
+
+                // Holographic Creator Credit Capsule
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.86f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0x468B35FF), Color(0xDF141224), Color(0x3EFF2DAA))
+                            )
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            brush = Brush.horizontalGradient(
+                                listOf(Color(0xFFD6FF38), Color(0xFF20CFFF), Color(0xFFFF2DAA))
+                            ),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "APP & WRAP DESIGNED BY",
+                            color = Color(0xCCE8E4FA),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.4.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "VARSHAN",
+                            color = Color(0xFFD6FF38),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 2.6.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            // 3. Three Real-Data Teaser Stat Cards
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IntroTeaserStatCard(
+                    label = "MINUTES",
+                    value = formattedMinutes,
+                    accent = Color(0xFFD6FF38),
+                    modifier = Modifier.weight(1f)
+                )
+                IntroTeaserStatCard(
+                    label = "TOP #1",
+                    value = topArtistLabel,
+                    accent = Color(0xFF20CFFF),
+                    modifier = Modifier.weight(1f)
+                )
+                IntroTeaserStatCard(
+                    label = "MEMES",
+                    value = memePackLabel,
+                    accent = Color(0xFFFF2DAA),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // 4. Quick Jump Packs + Laser-Shining "ENTER YOUR WRAP ->" CTA
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)
                 ) {
                     listOf(
                         "Roast" to 5,
@@ -945,49 +1174,125 @@ private fun SlideIntro(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color(0x28FFFFFF))
-                                .border(1.dp, Color(0x40FFFFFF), CircleShape)
+                                .background(Color(0x26FFFFFF))
+                                .border(1.dp, Color(0x38FFFFFF), CircleShape)
                                 .clickable { onJumpToSlide(targetSlide) }
-                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                                .padding(horizontal = 11.dp, vertical = 5.5.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
                                 color = Color.White,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "A1 Swaara",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
                 Box(
                     modifier = Modifier
+                        .fillMaxWidth(0.76f)
+                        .height(46.dp)
                         .scale(ctaScale)
                         .clip(CircleShape)
-                        .background(Color(0xFFD6FF38))
-                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color(0xFFD6FF38),
+                                    sheenFrac.coerceIn(0.05f, 0.95f) to Color(0xFFF3FFAE),
+                                    1.0f to Color(0xFFA6FF4D)
+                                )
+                            )
+                        )
+                        .clickable(onClick = onEnterWrap),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Tap right to begin →",
-                        color = Color(0xFF111114),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Black
+                        text = "ENTER YOUR WRAP →",
+                        color = Color(0xFF0E0D14),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun IntroTeaserStatCard(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0x18FFFFFF))
+            .border(1.1.dp, accent.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            color = accent,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 1.sp,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = value,
+            color = Color.White,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ChromaticHeroHeading(
+    text: String,
+    fontSizeSp: Float,
+    echoOffsetDp: Float,
+    mainBrush: Brush
+) {
+    Box(contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            color = Color(0x8CFF2DAA),
+            fontSize = fontSizeSp.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-1).sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.offset(x = (-echoOffsetDp).dp, y = (echoOffsetDp * 0.6f).dp)
+        )
+        Text(
+            text = text,
+            color = Color(0x8C20CFFF),
+            fontSize = fontSizeSp.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-1).sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.offset(x = echoOffsetDp.dp, y = (-echoOffsetDp * 0.6f).dp)
+        )
+        Text(
+            text = text,
+            style = TextStyle(
+                brush = mainBrush,
+                fontSize = fontSizeSp.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-1).sp,
+                textAlign = TextAlign.Center
+            )
+        )
     }
 }
 
@@ -2418,8 +2723,25 @@ private fun SlideIndianMemeWrap(
     val moodAccent = when (tplMood) {
         WrappedMemeMood.ROAST -> Color(0xFFFF3B6B)
         WrappedMemeMood.FUNNY -> Color(0xFFFFD60A)
-        WrappedMemeMood.SAD -> Color(0xFF74A4FF)
+        WrappedMemeMood.SAD -> Color(0xFF6AA6FF)
         WrappedMemeMood.ALL -> Color(0xFFD6FF38)
+    }
+    val moodAccentSecondary = when (tplMood) {
+        WrappedMemeMood.ROAST -> Color(0xFFFF7A3B)
+        WrappedMemeMood.FUNNY -> Color(0xFFFF9F1C)
+        WrappedMemeMood.SAD -> Color(0xFFA07BFF)
+        WrappedMemeMood.ALL -> Color(0xFF42F5B3)
+    }
+    val filterActiveAccent = when (moodFilter) {
+        WrappedMemeMood.ROAST -> Color(0xFFFF3B6B)
+        WrappedMemeMood.FUNNY -> Color(0xFFFFD60A)
+        WrappedMemeMood.SAD -> Color(0xFF6AA6FF)
+        WrappedMemeMood.ALL -> moodAccent
+    }
+    val filterActiveInk = when (moodFilter) {
+        WrappedMemeMood.ROAST -> Color.White
+        WrappedMemeMood.FUNNY, WrappedMemeMood.SAD -> Color(0xFF111116)
+        WrappedMemeMood.ALL -> if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF111116)
     }
     val moodBadge = when (tplMood) {
         WrappedMemeMood.ROAST -> "BAWAAL ROAST"
@@ -2433,46 +2755,42 @@ private fun SlideIndianMemeWrap(
         WrappedMemeMood.SAD -> "IN FEELS"
         WrappedMemeMood.ALL -> "WRAP"
     }
-    val statChipText = "${summary.streakDays}d • ${summary.peakHourLabel}"
+    val statChipText = "${summary.streakDays}d Streak • ${summary.peakHourLabel}"
     val activeIdx = templates.indexOfFirst { it.id == selectedTemplate?.id }.coerceAtLeast(0)
     val effectiveOrigin = originLabelOverride?.takeIf { it.isNotBlank() } ?: selectedTemplate?.originShow.orEmpty()
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Clean Top Header: Balanced Mood Filter Pills (Left) + Template Index Badge (Right)
+        // 1. Centered Mood Filter Row + Index Pill
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                WrappedMemeMood.entries.forEach { mood ->
-                    val active = mood == moodFilter
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (active) Color(0xFFFFD166) else Color(0x22FFFFFF))
-                            .border(
-                                width = 1.dp,
-                                color = if (active) Color(0xFFFFD166) else Color(0x28FFFFFF),
-                                shape = CircleShape
-                            )
-                            .clickable { onSelectMood(mood) }
-                            .padding(horizontal = 11.dp, vertical = 5.5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = mood.label,
-                            color = if (active) Color(0xFF140D0B) else Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black
+            WrappedMemeMood.entries.forEach { mood ->
+                val active = mood == moodFilter
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (active) filterActiveAccent else Color(0x26FFFFFF))
+                        .border(
+                            width = 1.dp,
+                            color = if (active) filterActiveAccent else Color(0x30FFFFFF),
+                            shape = CircleShape
                         )
-                    }
+                        .clickable { onSelectMood(mood) }
+                        .padding(horizontal = 12.dp, vertical = 5.5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mood.label,
+                        color = if (active) filterActiveInk else Color(0xFFF3EEFF),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black
+                    )
                 }
             }
 
@@ -2480,13 +2798,14 @@ private fun SlideIndianMemeWrap(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color(0x24FFFFFF))
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                        .background(Color(0x28FFFFFF))
+                        .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 5.5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${activeIdx + 1} / ${templates.size}",
-                        color = Color(0xFFE6DFF2),
+                        text = "${activeIdx + 1}/${templates.size}",
+                        color = Color(0xFFE9E2FA),
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -2494,7 +2813,7 @@ private fun SlideIndianMemeWrap(
             }
         }
 
-        // 2. Centered Flexible Showcase Box + Dedicated 3-Style Capsule
+        // 2. Centered Showcase Card with Soft Mood Halo (zero black bars & zero text truncation)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2502,41 +2821,54 @@ private fun SlideIndianMemeWrap(
             contentAlignment = Alignment.Center
         ) {
             if (selectedTemplate != null) {
-                val cardBg = when (cardStyle) {
-                    WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFFCFCFE)
-                    WrappedMemeCardStyle.VIRAL_POST -> Color(0xFFFFFDF8)
-                    WrappedMemeCardStyle.CINEMA_DARK -> Color(0xFF121018)
+                val cardBrush = when (cardStyle) {
+                    WrappedMemeCardStyle.WRAPPED_CLASH -> Brush.verticalGradient(
+                        listOf(Color(0xFFFFFFFF), Color(0xFFF7F4FA))
+                    )
+                    WrappedMemeCardStyle.VIRAL_POST -> Brush.verticalGradient(
+                        listOf(Color(0xFFFFFDF8), Color(0xFFFBF5EB))
+                    )
+                    WrappedMemeCardStyle.CINEMA_DARK -> Brush.verticalGradient(
+                        listOf(Color(0xFF1B152C), Color(0xFF100D18))
+                    )
                 }
                 val cardBorder = when (cardStyle) {
                     WrappedMemeCardStyle.WRAPPED_CLASH -> moodAccent
-                    WrappedMemeCardStyle.VIRAL_POST -> Color(0x28000000)
-                    WrappedMemeCardStyle.CINEMA_DARK -> moodAccent.copy(alpha = 0.55f)
+                    WrappedMemeCardStyle.VIRAL_POST -> Color(0x30000000)
+                    WrappedMemeCardStyle.CINEMA_DARK -> moodAccent.copy(alpha = 0.65f)
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .shadow(
-                            elevation = 20.dp,
-                            shape = RoundedCornerShape(22.dp),
+                            elevation = 24.dp,
+                            shape = RoundedCornerShape(24.dp),
                             ambientColor = Color.Black,
-                            spotColor = moodAccent.copy(alpha = 0.45f)
+                            spotColor = moodAccent.copy(alpha = 0.55f)
                         )
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(cardBg)
-                        .border(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.dp else 1.dp, cardBorder, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(cardBrush)
+                        .border(
+                            width = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.dp else 1.2.dp,
+                            color = cardBorder,
+                            shape = RoundedCornerShape(24.dp)
+                        )
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // Style-specific Aligned Card Header
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Style-specific Centered Card Header
                         when (cardStyle) {
                             WrappedMemeCardStyle.WRAPPED_CLASH -> {
                                 val barInk = if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF111114)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(moodAccent)
-                                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                        .background(Brush.horizontalGradient(listOf(moodAccent, moodAccentSecondary)))
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -2544,17 +2876,18 @@ private fun SlideIndianMemeWrap(
                                         color = barInk,
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Black,
-                                        letterSpacing = 0.7.sp,
+                                        letterSpacing = 0.8.sp,
+                                        textAlign = TextAlign.Center,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0x28000000))
-                                            .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0x2E000000))
+                                            .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = moodStamp,
@@ -2600,7 +2933,7 @@ private fun SlideIndianMemeWrap(
                                             )
                                             Text(
                                                 text = "$effectiveOrigin • ${summary.totalMinutes} mins",
-                                                color = Color(0xFF6A6A7A),
+                                                color = Color(0xFF5D5D6E),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -2611,7 +2944,7 @@ private fun SlideIndianMemeWrap(
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .background(moodAccent.copy(alpha = 0.24f))
+                                            .background(moodAccent.copy(alpha = 0.28f))
                                             .padding(horizontal = 9.dp, vertical = 3.5.dp)
                                     ) {
                                         Text(
@@ -2628,63 +2961,96 @@ private fun SlideIndianMemeWrap(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(start = 14.dp, end = 14.dp, top = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(moodAccent)
-                                            .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.horizontalGradient(listOf(moodAccent, moodAccentSecondary)))
+                                            .padding(horizontal = 9.dp, vertical = 3.5.dp)
                                     ) {
                                         Text(
                                             text = moodBadge,
-                                            color = Color(0xFF111114),
+                                            color = if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF111114),
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Black,
                                             letterSpacing = 0.8.sp
                                         )
                                     }
                                     Text(
-                                        text = effectiveOrigin,
-                                        color = Color(0xCCFFFFFF),
+                                        text = "•  $effectiveOrigin",
+                                        color = Color(0xD8FFFFFF),
                                         fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
 
-                        // Aligned Meme Content Body
+                        // Centered Meme Setup Headline, Ambient-Filled Media Frame, and Non-Truncated Footer
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
                                 text = topCaption,
-                                color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color.White else Color(0xFF111116),
-                                fontSize = 14.sp,
-                                lineHeight = 18.5.sp,
+                                color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color.White else Color(0xFF121118),
+                                fontSize = 14.5.sp,
+                                lineHeight = 19.sp,
                                 fontWeight = FontWeight.Black,
+                                textAlign = TextAlign.Center,
                                 maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
                             )
 
+                            // Ambient-filled media box (blurred same-scene fill removes ugly solid black sidebars while keeping subtitles uncropped)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 148.dp, max = 232.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF0A0A0F))
+                                    .heightIn(min = 172.dp, max = 244.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF12101A))
                                     .border(
                                         1.dp,
-                                        if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x30FFFFFF) else Color(0x18000000),
-                                        RoundedCornerShape(14.dp)
+                                        if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x36FFFFFF) else moodAccent.copy(alpha = 0.25f),
+                                        RoundedCornerShape(16.dp)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
+                                if (!customImageModel.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = customImageModel,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .blur(18.dp)
+                                            .alpha(0.55f)
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(selectedTemplate.drawableName)),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .blur(18.dp)
+                                            .alpha(0.55f)
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(Color(0x420A0810))
+                                )
+
                                 if (!customImageModel.isNullOrBlank()) {
                                     AsyncImage(
                                         model = customImageModel,
@@ -2692,7 +3058,8 @@ private fun SlideIndianMemeWrap(
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 232.dp)
+                                            .heightIn(min = 172.dp, max = 244.dp)
+                                            .padding(2.dp)
                                     )
                                 } else {
                                     Image(
@@ -2701,48 +3068,71 @@ private fun SlideIndianMemeWrap(
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 232.dp)
+                                            .heightIn(min = 172.dp, max = 244.dp)
+                                            .padding(2.dp)
                                     )
                                 }
                             }
 
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x16FFFFFF) else Color(0x0A000000))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) {
+                                            Color(0x1CFFFFFF)
+                                        } else {
+                                            moodAccent.copy(alpha = 0.11f)
+                                        }
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = bottomCaption,
-                                    color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0xFFFFE59E) else Color(0xFF2D2D38),
-                                    fontSize = 11.sp,
+                                    color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0xFFFFE59E) else Color(0xFF1F1D28),
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) Color(0xFF111116) else Color.Transparent)
-                                        .padding(
-                                            horizontal = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 7.dp else 0.dp,
-                                            vertical = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.5.dp else 0.dp
-                                        )
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                when (cardStyle) {
+                                                    WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFF111116)
+                                                    WrappedMemeCardStyle.VIRAL_POST -> moodAccent.copy(alpha = 0.22f)
+                                                    WrappedMemeCardStyle.CINEMA_DARK -> moodAccent.copy(alpha = 0.24f)
+                                                }
+                                            )
+                                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = statChipText,
+                                            color = when (cardStyle) {
+                                                WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFD6FF38)
+                                                WrappedMemeCardStyle.VIRAL_POST -> Color(0xFF14131A)
+                                                WrappedMemeCardStyle.CINEMA_DARK -> Color.White
+                                            },
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            maxLines = 1
+                                        )
+                                    }
+
                                     Text(
-                                        text = statChipText,
-                                        color = when (cardStyle) {
-                                            WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFD6FF38)
-                                            WrappedMemeCardStyle.VIRAL_POST -> Color(0xFF6B6B7A)
-                                            WrappedMemeCardStyle.CINEMA_DARK -> Color(0xB8FFFFFF)
-                                        },
+                                        text = "• ${if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label}",
+                                        color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0xB8FFFFFF) else Color(0xFF565363),
                                         fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Black,
+                                        fontWeight = FontWeight.Bold,
                                         maxLines = 1
                                     )
                                 }
@@ -2762,8 +3152,8 @@ private fun SlideIndianMemeWrap(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color(0x26FFFFFF))
-                    .border(1.dp, Color(0x22FFFFFF), CircleShape)
+                    .background(Color(0x28FFFFFF))
+                    .border(1.dp, Color(0x2AFFFFFF), CircleShape)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2780,7 +3170,7 @@ private fun SlideIndianMemeWrap(
                     ) {
                         Text(
                             text = style.label,
-                            color = if (active) Color(0xFF111114) else Color(0xFFE0DCEB),
+                            color = if (active) Color(0xFF111114) else Color(0xFFE6E1F5),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Black
                         )
@@ -2791,10 +3181,10 @@ private fun SlideIndianMemeWrap(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (exportAsVideoReel) Color(0xFFFFD166) else Color(0x26FFFFFF))
+                    .background(if (exportAsVideoReel) moodAccent else Color(0x28FFFFFF))
                     .border(
                         1.dp,
-                        if (exportAsVideoReel) Color(0xFFFFD166) else Color(0x30FFFFFF),
+                        if (exportAsVideoReel) moodAccent else Color(0x34FFFFFF),
                         CircleShape
                     )
                     .clickable(onClick = onToggleVideoReel)
@@ -2803,7 +3193,11 @@ private fun SlideIndianMemeWrap(
             ) {
                 Text(
                     text = if (exportAsVideoReel) "MP4 Reel ✓" else "MP4 Reel",
-                    color = if (exportAsVideoReel) Color(0xFF140D0B) else Color.White,
+                    color = if (exportAsVideoReel) {
+                        if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF140D0B)
+                    } else {
+                        Color.White
+                    },
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Black
                 )
@@ -2811,27 +3205,32 @@ private fun SlideIndianMemeWrap(
         }
 
         // 4. Bottom Template Picker Strip (+ My Photo, Song Cover, and 12 Indian Templates) + Unified Action Bar
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
                 item(key = "custom_photo_tile") {
                     val isSel = sourceMode == WrappedMemeSourceMode.CUSTOM_PHOTO
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(62.dp)
+                            .width(64.dp)
                             .clickable(onClick = onPickGalleryPhoto)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(width = 60.dp, height = 42.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x28FFFFFF))
+                                .background(Color(0x2CFFFFFF))
                                 .border(
                                     width = if (isSel) 2.5.dp else 1.dp,
-                                    color = if (isSel) Color(0xFFFFD166) else Color(0x40FFFFFF),
+                                    color = if (isSel) moodAccent else Color(0x42FFFFFF),
                                     shape = RoundedCornerShape(10.dp)
                                 ),
                             contentAlignment = Alignment.Center
@@ -2855,9 +3254,10 @@ private fun SlideIndianMemeWrap(
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = "My Photo",
-                            color = if (isSel) Color(0xFFFFD166) else Color(0xFFCAC2D6),
+                            color = if (isSel) moodAccent else Color(0xFFD6CEE6),
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
                             maxLines = 1
                         )
                     }
@@ -2868,17 +3268,17 @@ private fun SlideIndianMemeWrap(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(62.dp)
+                            .width(64.dp)
                             .clickable(onClick = onSelectSongCoverMode)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(width = 60.dp, height = 42.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x28FFFFFF))
+                                .background(Color(0x2CFFFFFF))
                                 .border(
                                     width = if (isSel) 2.5.dp else 1.dp,
-                                    color = if (isSel) Color(0xFFFFD166) else Color(0x40FFFFFF),
+                                    color = if (isSel) moodAccent else Color(0x42FFFFFF),
                                     shape = RoundedCornerShape(10.dp)
                                 ),
                             contentAlignment = Alignment.Center
@@ -2902,9 +3302,10 @@ private fun SlideIndianMemeWrap(
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = "Cover Art",
-                            color = if (isSel) Color(0xFFFFD166) else Color(0xFFCAC2D6),
+                            color = if (isSel) moodAccent else Color(0xFFD6CEE6),
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
                             maxLines = 1
                         )
                     }
@@ -2915,7 +3316,7 @@ private fun SlideIndianMemeWrap(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(62.dp)
+                            .width(64.dp)
                             .clickable { onSelectTemplate(tpl) }
                     ) {
                         Image(
@@ -2927,16 +3328,17 @@ private fun SlideIndianMemeWrap(
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(
                                     width = if (isSel) 2.5.dp else 1.dp,
-                                    color = if (isSel) Color(0xFFFFD166) else Color(0x40FFFFFF),
+                                    color = if (isSel) moodAccent else Color(0x42FFFFFF),
                                     shape = RoundedCornerShape(10.dp)
                                 )
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = tpl.title,
-                            color = if (isSel) Color(0xFFFFD166) else Color(0xFFCAC2D6),
+                            color = if (isSel) moodAccent else Color(0xFFD6CEE6),
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2952,9 +3354,10 @@ private fun SlideIndianMemeWrap(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color(0x28FFFFFF))
+                        .background(Color(0x2CFFFFFF))
+                        .border(1.dp, Color(0x22FFFFFF), CircleShape)
                         .clickable(onClick = onShuffleCaption),
                     contentAlignment = Alignment.Center
                 ) {
@@ -2968,9 +3371,10 @@ private fun SlideIndianMemeWrap(
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color(0x28FFFFFF))
+                        .background(Color(0x2CFFFFFF))
+                        .border(1.dp, Color(0x22FFFFFF), CircleShape)
                         .clickable { showEditDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -2985,7 +3389,7 @@ private fun SlideIndianMemeWrap(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(42.dp)
+                        .height(44.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.horizontalGradient(
@@ -3016,25 +3420,26 @@ private fun SlideIndianMemeWrap(
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFFFD166))
+                        .background(moodAccent)
                         .clickable(enabled = !isExporting, onClick = onSaveMeme),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.download),
                         contentDescription = "Save Meme",
-                        tint = Color(0xFF140D0B),
+                        tint = if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF140D0B),
                         modifier = Modifier.size(18.dp)
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color(0x28FFFFFF))
+                        .background(Color(0x2CFFFFFF))
+                        .border(1.dp, Color(0x22FFFFFF), CircleShape)
                         .clickable(enabled = !isExporting, onClick = onShareMore),
                     contentAlignment = Alignment.Center
                 ) {
@@ -3072,186 +3477,279 @@ private fun SlideSharePoster(
     val topArtist = summary.topArtists.firstOrNull()
     val topSong = summary.topSongs.firstOrNull()
     val formattedMinutes = NumberFormat.getIntegerInstance().format(summary.totalMinutes)
+    val middleStatValue = if (summary.streakDays > 0) "${summary.streakDays}d" else "${summary.uniqueSongsCount}"
+    val middleStatLabel = if (summary.streakDays > 0) "STREAK" else "TRACKS"
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Frosted Collector Summary Sheet
+        // Full-height centered Frosted Collector Poster Card (eliminates dead vertical gap)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
-                .clip(RoundedCornerShape(26.dp))
-                .background(if (edition.isLightSurface) Color(0x55FFFFFF) else Color(0x18FFFFFF))
-                .border(1.dp, subTextColor.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
+                .weight(1f)
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.25f),
+                    spotColor = Color.Black.copy(alpha = 0.25f)
+                )
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (edition.isLightSurface) {
+                            listOf(Color(0x78FFFFFF), Color(0x48FFFFFF))
+                        } else {
+                            listOf(Color(0x28FFFFFF), Color(0x14FFFFFF))
+                        }
+                    )
+                )
+                .border(1.2.dp, subTextColor.copy(alpha = 0.28f), RoundedCornerShape(28.dp))
         ) {
             SwaaraWrappedSheenOverlay(modifier = Modifier.matchParentSize())
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                // 1. Centered Collector Brand Pill
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(chipBg)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Staggered real artist & song album covers
-                    Box(modifier = Modifier.width(126.dp).height(94.dp)) {
-                        WrappedSquareArtwork(
-                            imageUrl = topArtist?.thumbnailUrl,
-                            fallbackLabel = topArtist?.name ?: "A1",
-                            size = 78.dp,
-                            cornerRadius = 16.dp,
-                            borderWidth = 2.dp,
-                            borderColor = chipBg,
-                            bgColor = chipBg,
-                            textColor = chipText
+                    Text(
+                        text = "A1 SWAARA · ${summary.year} WRAP",
+                        color = chipText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.6.sp
+                    )
+                }
+
+                // 2. Centered Overlapping Dual Artwork Showcase + Title
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(156.dp)
+                            .height(94.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(edition.wave1Hex).copy(alpha = 0.34f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
                         )
-                        Box(modifier = Modifier.offset(x = 46.dp, y = 14.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = (-30).dp, y = (-2).dp)
+                                .rotate(-5f)
+                        ) {
                             WrappedSquareArtwork(
-                                imageUrl = topSong?.thumbnailUrl,
-                                fallbackLabel = topSong?.title ?: "SW",
+                                imageUrl = topArtist?.thumbnailUrl,
+                                fallbackLabel = topArtist?.name ?: "A1",
                                 size = 78.dp,
-                                cornerRadius = 16.dp,
-                                borderWidth = 2.dp,
+                                cornerRadius = 18.dp,
+                                borderWidth = 2.5.dp,
                                 borderColor = chipBg,
                                 bgColor = chipBg,
                                 textColor = chipText
                             )
                         }
-                    }
-
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "A1 SWAARA",
-                            color = subTextColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.6.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label,
-                            color = textColor,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-0.5).sp
-                        )
-                    }
-                }
-
-                // Dual Top 5 Columns
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = "TOP ARTISTS",
-                            color = subTextColor,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.2.sp
-                        )
-                        summary.topArtists.take(5).forEachIndexed { i, ar ->
+                        Box(
+                            modifier = Modifier
+                                .offset(x = 30.dp, y = 4.dp)
+                                .rotate(5f)
+                        ) {
+                            WrappedSquareArtwork(
+                                imageUrl = topSong?.thumbnailUrl,
+                                fallbackLabel = topSong?.title ?: "SW",
+                                size = 78.dp,
+                                cornerRadius = 18.dp,
+                                borderWidth = 2.5.dp,
+                                borderColor = chipBg,
+                                bgColor = chipBg,
+                                textColor = chipText
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .clip(CircleShape)
+                                .background(chipBg)
+                                .border(1.5.dp, Color(edition.bgTopHex), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = "${i + 1}  ${ar.name}",
-                                color = textColor,
-                                fontSize = 12.sp,
+                                text = "#1 REPLAY",
+                                color = chipText,
+                                fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                letterSpacing = 1.sp
                             )
                         }
                     }
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = "TOP SONGS",
-                            color = subTextColor,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.2.sp
-                        )
-                        summary.topSongs.take(5).forEachIndexed { i, s ->
-                            Text(
-                                text = "${i + 1}  ${s.title}",
-                                color = textColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    Text(
+                        text = if (summary.isCommunityFallback) "Global ${summary.year}" else summary.timeframe.label,
+                        color = textColor,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.6).sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Text(
+                        text = listOfNotNull(
+                            topArtist?.name?.takeIf { it.isNotBlank() },
+                            topSong?.title?.takeIf { it.isNotBlank() }
+                        ).joinToString("  •  ").ifBlank { summary.persona.title },
+                        color = subTextColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(subTextColor.copy(alpha = 0.25f))
-                )
-
+                // 3. Symmetrical Dual Top 5 Ranked Panels
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "Minutes Listened",
-                            color = subTextColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
+                    PosterLeaderboardColumn(
+                        title = "TOP ARTISTS",
+                        items = summary.topArtists.take(5).map { it.name },
+                        textColor = textColor,
+                        subTextColor = subTextColor,
+                        chipBg = chipBg,
+                        chipText = chipText,
+                        isLightSurface = edition.isLightSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    PosterLeaderboardColumn(
+                        title = "TOP SONGS",
+                        items = summary.topSongs.take(5).map { it.title },
+                        textColor = textColor,
+                        subTextColor = subTextColor,
+                        chipBg = chipBg,
+                        chipText = chipText,
+                        isLightSurface = edition.isLightSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // 4. Centered 3-Stat Collector Triad + Watermark Footer
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        subTextColor.copy(alpha = 0.35f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PosterStatTriadCell(
+                            label = "MINUTES",
+                            value = formattedMinutes,
+                            valueFontSize = 21f,
+                            textColor = textColor,
+                            subTextColor = subTextColor,
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = formattedMinutes,
-                            color = textColor,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-1).sp
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(30.dp)
+                                .background(subTextColor.copy(alpha = 0.24f))
+                        )
+                        PosterStatTriadCell(
+                            label = middleStatLabel,
+                            value = middleStatValue,
+                            valueFontSize = 21f,
+                            textColor = textColor,
+                            subTextColor = subTextColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(30.dp)
+                                .background(subTextColor.copy(alpha = 0.24f))
+                        )
+                        PosterStatTriadCell(
+                            label = "AUDIO AURA",
+                            value = summary.persona.title,
+                            valueFontSize = 12.5f,
+                            maxLines = 2,
+                            textColor = textColor,
+                            subTextColor = subTextColor,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "Audio Aura",
-                            color = subTextColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = summary.persona.title,
-                            color = textColor,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    }
+
+                    Text(
+                        text = "swaara.devs.li",
+                        color = subTextColor.copy(alpha = 0.72f),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.4.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
 
-        // Bottom Controls: 4 Theme Switcher Pills + Export Actions
+        // Bottom Controls: Centered Theme Switcher + Export & Playlist Actions
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                WrappedPosterEdition.entries.forEachIndexed { i, item ->
+                WrappedPosterEdition.entries.forEach { item ->
                     val selected = item == edition
                     Box(
                         modifier = Modifier
@@ -3273,7 +3771,9 @@ private fun SlideSharePoster(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (exportAsVideoReel) chipBg else if (edition.isLightSurface) Color(0x38FFFFFF) else Color(0x30FFFFFF))
+                        .background(
+                            if (exportAsVideoReel) chipBg else if (edition.isLightSurface) Color(0x40FFFFFF) else Color(0x30FFFFFF)
+                        )
                         .clickable(onClick = onToggleVideoReel)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
@@ -3349,7 +3849,7 @@ private fun SlideSharePoster(
                         .weight(1f)
                         .height(40.dp)
                         .clip(CircleShape)
-                        .background(if (edition.isLightSurface) Color(0x38FFFFFF) else Color(0x33FFFFFF))
+                        .background(if (edition.isLightSurface) Color(0x40FFFFFF) else Color(0x33FFFFFF))
                         .clickable(enabled = !isExporting, onClick = onShareCard),
                     contentAlignment = Alignment.Center
                 ) {
@@ -3362,17 +3862,513 @@ private fun SlideSharePoster(
                 }
             }
 
-            Text(
-                text = if (isSavingPlaylist) "Saving Playlist…" else "+ Save Top Songs as Playlist",
-                color = textColor,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (edition.isLightSurface) Color(0x30FFFFFF) else Color(0x1CFFFFFF))
                     .clickable(enabled = !isSavingPlaylist, onClick = onSaveTopPlaylist)
-                    .padding(vertical = 4.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (isSavingPlaylist) "Saving Playlist…" else "+ Save Top Songs as Playlist",
+                    color = textColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterLeaderboardColumn(
+    title: String,
+    items: List<String>,
+    textColor: Color,
+    subTextColor: Color,
+    chipBg: Color,
+    chipText: Color,
+    isLightSurface: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isLightSurface) Color(0x48FFFFFF) else Color(0x16FFFFFF))
+            .border(1.dp, subTextColor.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = title,
+            color = subTextColor,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 1.3.sp,
+            textAlign = TextAlign.Center
+        )
+        items.forEachIndexed { index, label ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (index == 0) chipBg else subTextColor.copy(alpha = 0.15f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        color = if (index == 0) chipText else textColor,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+                Text(
+                    text = label,
+                    color = textColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = if (index == 0) FontWeight.Black else FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterStatTriadCell(
+    label: String,
+    value: String,
+    valueFontSize: Float,
+    textColor: Color,
+    subTextColor: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = value,
+            color = textColor,
+            fontSize = valueFontSize.sp,
+            lineHeight = (valueFontSize + 2f).sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-0.5).sp,
+            textAlign = TextAlign.Center,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = label,
+            color = subTextColor,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun SlideOutroCredits(
+    summary: SwaaraWrappedSummary,
+    isActive: Boolean,
+    isExporting: Boolean,
+    onShareFinale: () -> Unit,
+    onReplayWrap: () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "outro_finale")
+    val discRotation by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "disc_spin"
+    )
+    val beatPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+        label = "spectrum_phase"
+    )
+    val perimeterAngle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
+        label = "slate_laser"
+    )
+    val shimmerFrac by infinite.animateFloat(
+        initialValue = 0.05f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "name_shimmer"
+    )
+
+    val reveal = remember { Animatable(0f) }
+    val sigProgress = remember { Animatable(0f) }
+    val fireworkProg = remember { Animatable(0f) }
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            reveal.snapTo(0f)
+            sigProgress.snapTo(0f)
+            fireworkProg.snapTo(0f)
+            launch { fireworkProg.animateTo(1f, tween(1700, easing = FastOutSlowInEasing)) }
+            launch {
+                delay(420L)
+                sigProgress.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
+            }
+            reveal.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
             )
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Fireworks bursts around the Vinyl Crown
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val fp = fireworkProg.value
+            if (fp > 0f && fp < 1f) {
+                listOf(
+                    Triple(0.22f, 0.14f, Color(0xFFD6FF38)),
+                    Triple(0.79f, 0.18f, Color(0xFFFF2DAA)),
+                    Triple(0.50f, 0.09f, Color(0xFF20CFFF))
+                ).forEachIndexed { idx, (fx, fy, fColor) ->
+                    val local = ((fp - idx * 0.14f) / 0.72f).coerceIn(0f, 1f)
+                    if (local > 0f && local < 1f) {
+                        val fcx = fx * size.width
+                        val fcy = fy * size.height
+                        val spread = local * size.width * 0.18f
+                        val alpha = (1f - local) * 0.9f
+                        for (k in 0 until 18) {
+                            val a = (k / 18f) * 2f * PI.toFloat()
+                            drawCircle(
+                                color = fColor.copy(alpha = alpha),
+                                radius = (if (k % 2 == 0) 2.5f else 1.4f).dp.toPx(),
+                                center = Offset(fcx + cos(a) * spread, fcy + sin(a) * spread + local * local * 16.dp.toPx())
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // 1. 36-Bar Radial Beat Visualizer + Spinning Gold-Chrome Vinyl Crown
+            Box(
+                modifier = Modifier
+                    .size(164.dp)
+                    .scale((0.78f + 0.22f * reveal.value).coerceAtLeast(0.75f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val discR = size.minDimension * 0.31f
+
+                    // 36 Radial Beat-Synced Spectrum Needles
+                    val bars = 36
+                    for (b in 0 until bars) {
+                        val ang = (b.toFloat() / bars) * 2f * PI.toFloat() + beatPhase * 0.35f
+                        val wave = 0.28f + 0.72f * abs(sin(beatPhase * 3.1f + b * 0.48f) * cos(beatPhase * 1.4f - b * 0.2f))
+                        val len = wave * discR * 0.45f
+                        val rIn = discR + 4.dp.toPx()
+                        val rOut = rIn + len
+                        val barColor = when (b % 3) {
+                            0 -> Color(0xFFD6FF38)
+                            1 -> Color(0xFF20CFFF)
+                            else -> Color(0xFFFF2DAA)
+                        }
+                        drawLine(
+                            color = barColor,
+                            start = Offset(cx + cos(ang) * rIn, cy + sin(ang) * rIn),
+                            end = Offset(cx + cos(ang) * rOut, cy + sin(ang) * rOut),
+                            strokeWidth = 2.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+
+                // Rotating Vinyl Disc Plate
+                Box(
+                    modifier = Modifier
+                        .size(102.dp)
+                        .rotate(discRotation)
+                        .shadow(18.dp, CircleShape, ambientColor = Color(0xFFD6FF38), spotColor = Color(0xFFD6FF38))
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF221C35), Color(0xFF090810), Color(0xFF2D1438))
+                            )
+                        )
+                        .border(2.5.dp, Color(0xFFD6FF38), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .border(1.dp, Color(0x22FFFFFF), CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(Color(0xFFFF2DAA), Color(0xFF8B35FF)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${summary.year}",
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+            }
+
+            // 2. Chromatic Extruded Finale Title ("THAT'S A WRAP")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = "✦  A1 SWAARA · END CREDITS  ✦",
+                    color = Color(0xFFFFD166),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.6.sp,
+                    textAlign = TextAlign.Center
+                )
+                ChromaticHeroHeading(
+                    text = "THAT'S A WRAP",
+                    fontSizeSp = 33f,
+                    echoOffsetDp = 2.1f + sin(beatPhase) * 1f,
+                    mainBrush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.White,
+                            shimmerFrac to Color(0xFFD6FF38),
+                            1.0f to Color.White
+                        )
+                    )
+                )
+            }
+
+            // 3. Laser-Bordered Floating Creator Slate ("VARSHAN")
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.90f)
+                    .scale((0.86f + 0.14f * reveal.value).coerceAtLeast(0.84f))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.sweepGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color(0xFFD6FF38),
+                                0.35f to Color(0xFF20CFFF),
+                                0.70f to Color(0xFFFF2DAA),
+                                1.0f to Color(0xFFD6FF38)
+                            ),
+                            center = Offset.Unspecified
+                        )
+                    )
+                    .padding(1.8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xE816102C), Color(0xF20D0A18), Color(0xE8260C2A))
+                            )
+                        )
+                ) {
+                    SwaaraWrappedSheenOverlay(modifier = Modifier.matchParentSize())
+
+                    // Subtle orbiting laser highlight border accent driven by perimeterAngle
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val rad = perimeterAngle * (PI.toFloat() / 180f)
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color(0xFFD6FF38), Color(0xFF20CFFF), Color(0xFFFF2DAA)),
+                                start = Offset(cx + cos(rad) * size.width * 0.5f, 0f),
+                                end = Offset(cx - cos(rad) * size.width * 0.5f, size.height)
+                            ),
+                            cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = "APP DEVELOPER  &  WRAP DESIGNER",
+                            color = Color(0xFFC5C0E2),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.4.sp,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = "VARSHAN",
+                            style = TextStyle(
+                                brush = Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color(0xFFD6FF38),
+                                        shimmerFrac to Color.White,
+                                        1.0f to Color(0xFF20CFFF)
+                                    )
+                                ),
+                                fontSize = 31.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 3.2.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        )
+
+                        // Self-Drawing Twin-Wave Magenta Signature Stroke
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth(0.56f)
+                                .height(14.dp)
+                        ) {
+                            val prog = sigProgress.value.coerceIn(0f, 1f)
+                            if (prog > 0.01f) {
+                                val steps = 36
+                                val limit = (steps * prog).toInt()
+                                val path = Path()
+                                for (i in 0..limit) {
+                                    val f = i.toFloat() / steps
+                                    val lx = f * size.width
+                                    val ly = size.height * 0.5f - sin(f * PI.toFloat() * 3.4f) * 4.5.dp.toPx() * (1f - f * 0.3f)
+                                    if (i == 0) path.moveTo(lx, ly) else path.lineTo(lx, ly)
+                                }
+                                drawPath(
+                                    path = path,
+                                    color = Color(0xFFFF2DAA),
+                                    style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "A1 SWAARA AUDIO ENGINE  •  WRAP STUDIO",
+                            color = Color(0xE0D6FF38),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            // 4. Festival Sign-Off & Action Pills ("Share Finale" | "Replay Wrap")
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "Thanks for listening on A1 Swaara ✨",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "See you in ${summary.year + 1}  •  Built with ♥ by Varshan",
+                        color = Color(0xCCD0CCEC),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
+                                )
+                            )
+                            .clickable(enabled = !isExporting, onClick = onShareFinale),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            InstagramGlyph(size = 15.dp, tint = Color.White)
+                            Text(
+                                text = if (isExporting) "Sharing…" else "Share Finale",
+                                color = Color.White,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x22FFFFFF))
+                            .border(1.3.dp, Color(0xB8D6FF38), CircleShape)
+                            .clickable(onClick = onReplayWrap),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "↻ Replay Wrap",
+                            color = Color(0xFFD6FF38),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+            }
         }
     }
 }
