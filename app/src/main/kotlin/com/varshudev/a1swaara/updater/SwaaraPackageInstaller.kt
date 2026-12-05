@@ -9,6 +9,8 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -27,6 +29,19 @@ object SwaaraPackageInstaller {
 
     private const val TAG = "SwaaraPackageInstaller"
     const val ACTION_INSTALL_STATUS = "com.varshudev.a1swaara.action.INSTALL_STATUS"
+
+    private val _pendingConfirmIntent = MutableStateFlow<Intent?>(null)
+    val pendingConfirmIntent = _pendingConfirmIntent.asStateFlow()
+
+    fun setPendingConfirmIntent(intent: Intent?) {
+        _pendingConfirmIntent.value = intent
+    }
+
+    fun consumePendingConfirmIntent(): Intent? {
+        val current = _pendingConfirmIntent.value
+        _pendingConfirmIntent.value = null
+        return current
+    }
 
     /**
      * Checks if the app can install packages (i.e. user allowed "Install unknown apps" in Settings).

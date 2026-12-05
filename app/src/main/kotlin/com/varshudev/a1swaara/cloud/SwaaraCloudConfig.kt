@@ -161,10 +161,20 @@ object SwaaraCloudConfig {
 
     /**
      * Creates or updates a Firestore document using PATCH.
+     * When [merge] is true (default), passes `updateMask.fieldPaths` so partial updates
+     * merge cleanly without wiping omitted fields in the document.
      */
-    fun setDocument(documentPath: String, data: Map<String, Any?>): Boolean {
+    fun setDocument(documentPath: String, data: Map<String, Any?>, merge: Boolean = true): Boolean {
         val cleanPath = documentPath.trimStart('/')
-        val url = "$BASE_FIRESTORE_URL/$cleanPath?key=$API_KEY"
+        val nonNullKeys = data.entries.mapNotNull { (k, v) -> if (v != null) k else null }
+        val maskQuery = if (merge && nonNullKeys.isNotEmpty()) {
+            nonNullKeys.joinToString("&") { k ->
+                "updateMask.fieldPaths=" + java.net.URLEncoder.encode(k, "UTF-8")
+            } + "&"
+        } else {
+            ""
+        }
+        val url = "$BASE_FIRESTORE_URL/$cleanPath?${maskQuery}key=$API_KEY"
         val payload = mapToFirestoreFields(data).toString()
 
         val request = Request.Builder()

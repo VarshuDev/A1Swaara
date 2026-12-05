@@ -63,7 +63,6 @@ class SwaaraOtaWorker(
 
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(networkType)
-                .setRequiresBatteryNotLow(true)
                 .build()
 
             val request = OneTimeWorkRequestBuilder<SwaaraOtaWorker>()
@@ -72,7 +71,7 @@ class SwaaraOtaWorker(
 
             workManager.enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
+                ExistingWorkPolicy.REPLACE,
                 request
             )
             Log.i(TAG, "Triggered immediate silent background delta OTA worker")
@@ -141,63 +140,12 @@ class SwaaraOtaWorker(
                 return@withContext Result.success()
             }
 
-            val currentVersionCode = BuildConfig.VERSION_CODE
-            val updateDir = File(applicationContext.cacheDir, "updates").apply { mkdirs() }
-            val targetApk = File(updateDir, "A1_Swaara_v${update.version}.apk")
-
-            // Check if delta patch is available for our current versionCode
-            val matchingPatch = update.patches.firstOrNull { it.fromVersionCode == currentVersionCode }
-
-            var stagingApkSuccess = false
-
-            if (matchingPatch != null && matchingPatch.patchUrl.isNotBlank()) {
-                Log.i(TAG, "Found Track A delta patch for v$currentVersionCode -> v${update.version} (${matchingPatch.patchSizeBytes} bytes)")
-                val patchFile = File(updateDir, "patch_${currentVersionCode}_to_${update.versionCode}.tmp")
-
-                val downloadOk = downloadFile(matchingPatch.patchUrl, patchFile)
-                if (downloadOk) {
-                    val patchResult = SwaaraDeltaPatcher.applyPatch(
-                        oldApk = File(applicationContext.applicationInfo.sourceDir),
-                        patchFile = patchFile,
-                        outputApk = targetApk,
-                        expectedSha256 = update.sha256
-                    )
-
-                    patchFile.delete() // Clean temp patch file
-
-                    if (patchResult.isSuccess) {
-                        Log.i(TAG, "Delta reconstruction succeeded! Proceeding to silent installation")
-                        stagingApkSuccess = true
-                    } else {
-                        Log.w(TAG, "Delta patch application failed; falling back to full APK download: ${patchResult.exceptionOrNull()?.message}")
-                    }
-                }
-            }
-
-            // Fallback: If delta wasn't available or failed, and auto-download is permitted
-            if (!stagingApkSuccess && update.downloadUrl.isNotBlank()) {
-                Log.i(TAG, "Falling back to Track B full APK download from ${update.downloadUrl}")
-                val downloadOk = downloadFile(update.downloadUrl, targetApk)
-                if (downloadOk) {
-                    val expectedSha = update.sha256.trim()
-                    if (expectedSha.isNotBlank()) {
-                        val actualSha = SwaaraDeltaPatcher.calculateSha256(targetApk)
-                        if (!actualSha.equals(expectedSha, ignoreCase = true)) {
-                            Log.e(TAG, "Full APK SHA-256 verification failed (expected $expectedSha, got $actualSha)")
-                            targetApk.delete()
-                            return@withContext Result.retry()
-                        }
-                    }
-                    stagingApkSuccess = true
-                }
-            }
-
-            if (stagingApkSuccess && targetApk.exists()) {
-                Log.i(TAG, "Committing background PackageInstaller session for ${targetApk.name}")
-                SwaaraPackageInstaller.installViaSession(applicationContext, targetApk, isSilent = true)
-            }
-
-            Result.success()
+            val ok = SwaaraUpdateManager.autoDownloadAndStage(
+                context = applicationContext,
+                update = update,
+                isSilentSession = true
+            )
+            return@withContext if (ok) Result.success() else Result.retry()
         } catch (e: Exception) {
             Log.e(TAG, "Background OTA worker error", e)
             Result.retry()

@@ -100,6 +100,7 @@ object SwaaraJamEngine {
 
     private var sessionAuth: SwaaraCloudAuth? = null
     private var syncJob: Job? = null
+    private var joinedRoomAsListener: String? = null
     private val engineScope = CoroutineScope(Dispatchers.IO)
 
     private val localVotes = mutableMapOf<Long, Int>()
@@ -428,7 +429,13 @@ object SwaaraJamEngine {
         val hostId = doc.optStr("hostId", "host_id")
         val isHost = (hostId.isNotBlank() && hostId == auth.userId)
         val currentListeners = doc.optInt("activeListenersCount", "active_listeners_count", default = 1)
-        val newListenersCount = if (isHost) currentListeners else currentListeners + 1
+        val shouldIncrementListener = !isHost && joinedRoomAsListener != cleanCode
+        val newListenersCount = if (shouldIncrementListener) currentListeners + 1 else currentListeners
+        if (shouldIncrementListener) {
+            joinedRoomAsListener = cleanCode
+        } else if (isHost) {
+            joinedRoomAsListener = null
+        }
 
         val artwork = doc.optStr("currentArtworkUrl", "current_artwork_url", "artworkUrl").ifBlank { null }
         val state = JamRoomState(
@@ -453,7 +460,7 @@ object SwaaraJamEngine {
         parseEmbeddedCollections(doc, cleanCode)
 
         // Update listener presence in Firestore if joined as listener
-        if (!isHost) {
+        if (shouldIncrementListener) {
             engineScope.launch {
                 SwaaraCloudConfig.setDocument(
                     "jam_rooms/$cleanCode",
@@ -488,6 +495,7 @@ object SwaaraJamEngine {
             )
         }
         sessionAuth = null
+        joinedRoomAsListener = null
 
         _currentRoom.value = null
         _activeDedications.value = emptyList()

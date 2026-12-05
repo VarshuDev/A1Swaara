@@ -109,72 +109,7 @@ fun SwaaraLiveJamScreen(
 
     val activeDedication = dedications.firstOrNull()
 
-    // Host Auto-Advance: When track ends, advance to highest-voted queued track
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
-                    val room = SwaaraJamEngine.currentRoom.value
-                    if (room != null && room.isHost) {
-                        SwaaraJamEngine.advanceToNextQueueItem(context)
-                    }
-                }
-            }
-        }
-        player?.addListener(listener)
-        onDispose {
-            player?.removeListener(listener)
-        }
-    }
-
-    // Host Playback Periodic Sync to SwaaraJamEngine
-    LaunchedEffect(currentRoom?.isHost, currentRoom?.roomCode, player?.isPlaying) {
-        val room = currentRoom
-        if (room != null && room.isHost && player != null) {
-            while (isActive) {
-                val curItem = player.currentMediaItem
-                if (curItem != null) {
-                    SwaaraJamEngine.updatePlayback(
-                        songId = curItem.mediaId,
-                        title = curItem.mediaMetadata.title?.toString() ?: "",
-                        artist = curItem.mediaMetadata.artist?.toString() ?: "",
-                        artworkUrl = curItem.mediaMetadata.artworkUri?.toString(),
-                        isPlaying = player.isPlaying,
-                        positionMs = player.currentPosition
-                    )
-                }
-                delay(2500)
-            }
-        }
-    }
-
-    // Listener Playback Synchronization (lockstep with position & seek sync)
-    LaunchedEffect(currentRoom?.currentSongId, currentRoom?.isPlaying, currentRoom?.playbackUpdatedAt) {
-        val room = currentRoom
-        if (room != null && !room.isHost && room.currentSongId.isNotBlank()) {
-            val curId = player?.currentMediaItem?.mediaId
-            if (curId != room.currentSongId) {
-                binder?.playTrack(
-                    videoId = room.currentSongId,
-                    title = room.currentTitle,
-                    artist = room.currentArtist,
-                    thumbnailUrl = room.currentArtworkUrl
-                )
-            }
-            val elapsed = if (room.isPlaying) (System.currentTimeMillis() - room.playbackUpdatedAt).coerceAtLeast(0) else 0L
-            val targetPos = room.playbackPositionMs + elapsed
-            if (player != null && kotlin.math.abs(player.currentPosition - targetPos) > 2000) {
-                player.seekTo(targetPos)
-            }
-            if (player != null) {
-                if (room.isPlaying && !player.shouldBePlaying) {
-                    player.play()
-                } else if (!room.isPlaying && player.shouldBePlaying) {
-                    player.pause()
-                }
-            }
-        }
-    }
+    // Playback sync & host auto-advance run continuously in PlayerService across all screens.
 
     // Dedication Dialog
     if (showDedicationDialog && currentRoom != null) {

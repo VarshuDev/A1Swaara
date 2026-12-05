@@ -53,6 +53,10 @@ class SwaaraWrappedAggregatorTest {
         assertEquals(12_300L, communitySummary.totalMinutes)
         assertEquals(25, communitySummary.streakDays)
         assertEquals("https://example.com/1.jpg", communitySummary.topSongs.first().thumbnailUrl)
+        assertEquals("HIVEMIND AUDIT", communitySummary.roastReport.stampLabel)
+        assertEquals(3, communitySummary.roastReport.receipts.size)
+        assertEquals(3, communitySummary.roastReport.altRoasts.size)
+        assertTrue(communitySummary.roastReport.verdict.contains("Anthem One"))
     }
 
     @Test
@@ -119,5 +123,10 @@ class SwaaraWrappedAggregatorTest {
         assertEquals("https://art/x.jpg", summary.topArtists.first().thumbnailUrl)
         assertEquals(85, summary.hiResOrMaxPercentage) // (600k + 420k) / 1200k = 85%
         assertEquals("Midnight Purist", summary.persona.title)
+        assertEquals("3AM OVERTHINKER", summary.roastReport.stampLabel)
+        assertEquals(3, summary.roastReport.receipts.size)
+        assertEquals(3, summary.roastReport.altRoasts.size)
+        assertTrue(summary.roastReport.obsessionScorePct in 18..99)
+        assertTrue(summary.roastReport.verdict.contains("Track 1"))
     }
 }

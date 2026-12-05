@@ -107,6 +107,24 @@ data class WrappedPersona(
 )
 
 @Immutable
+data class WrappedRoastReceipt(
+    val badge: String,
+    val title: String,
+    val roast: String
+)
+
+@Immutable
+data class WrappedRoastReport(
+    val stampLabel: String,
+    val headline: String,
+    val verdict: String,
+    val obsessionScorePct: Int,
+    val funnyComparison: String,
+    val receipts: List<WrappedRoastReceipt>,
+    val altRoasts: List<String>
+)
+
+@Immutable
 data class SwaaraWrappedSummary(
     val timeframe: WrappedTimeframe,
     val year: Int,
@@ -125,5 +143,6 @@ data class SwaaraWrappedSummary(
     val topSongs: List<WrappedSongStat>,
     val topArtistFanBadge: String,
     val hiResOrMaxPercentage: Int,
-    val persona: WrappedPersona
+    val persona: WrappedPersona,
+    val roastReport: WrappedRoastReport
 )

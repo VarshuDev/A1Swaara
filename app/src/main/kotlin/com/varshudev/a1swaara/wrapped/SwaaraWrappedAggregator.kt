@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -304,6 +305,26 @@ object SwaaraWrappedAggregator {
             totalMinutes = totalMinutes
         )
 
+        val topSong = rankedSongs.firstOrNull()
+        val topSongSharePct = if (topSong != null && songTotalMs > 0L) {
+            ((topSong.playTimeMs * 100.0) / songTotalMs).roundToInt().coerceIn(1, 100)
+        } else 0
+
+        val roastReport = computePersonalRoast(
+            totalMinutes = totalMinutes,
+            uniqueSongsCount = rankedSongs.size,
+            totalPlaysCount = totalPlaysCount,
+            streakDays = streakDays,
+            peakHour24 = peakHour24,
+            peakHourLabel = peakHourLabel,
+            qualityPct = qualityPct,
+            artistCount = rankedArtists.size,
+            topArtist = topArtist,
+            topArtistSharePct = topArtistShare,
+            topSong = topSong,
+            topSongSharePct = topSongSharePct
+        )
+
         return SwaaraWrappedSummary(
             timeframe = timeframe,
             year = targetYear,
@@ -322,7 +343,8 @@ object SwaaraWrappedAggregator {
             topSongs = rankedSongs.take(25),
             topArtistFanBadge = topArtistFanBadge,
             hiResOrMaxPercentage = qualityPct,
-            persona = persona
+            persona = persona,
+            roastReport = roastReport
         )
     }
 
@@ -409,6 +431,15 @@ object SwaaraWrappedAggregator {
             }
         )
 
+        val communityRoast = computeCommunityRoast(
+            totalMinutes = totalMinutes,
+            totalPlays = totalPlays,
+            maxCommunityStreak = maxCommunityStreak,
+            uniqueSongsCount = songs.size,
+            topArtist = topArtists.firstOrNull(),
+            topSong = songs.firstOrNull()
+        )
+
         return SwaaraWrappedSummary(
             timeframe = WrappedTimeframe.COMMUNITY_GLOBAL,
             year = year,
@@ -427,7 +458,8 @@ object SwaaraWrappedAggregator {
             topSongs = songs.take(25),
             topArtistFanBadge = "Community #1",
             hiResOrMaxPercentage = 76,
-            persona = persona
+            persona = persona,
+            roastReport = communityRoast
         )
     }
 
@@ -582,6 +614,178 @@ object SwaaraWrappedAggregator {
                 footerNote = "Synced across your local library & cloud stats"
             )
         }
+    }
+
+    private fun computePersonalRoast(
+        totalMinutes: Long,
+        uniqueSongsCount: Int,
+        totalPlaysCount: Long,
+        streakDays: Int,
+        peakHour24: Int,
+        peakHourLabel: String,
+        qualityPct: Int,
+        artistCount: Int,
+        topArtist: WrappedArtistStat?,
+        topArtistSharePct: Int,
+        topSong: WrappedSongStat?,
+        topSongSharePct: Int
+    ): WrappedRoastReport {
+        val avgPlaysPerSong = if (uniqueSongsCount > 0) totalPlaysCount.toDouble() / uniqueSongsCount else 1.0
+        val obsessionPct = ((topArtistSharePct * 0.55) + (topSongSharePct * 0.85) + (avgPlaysPerSong * 5.0))
+            .roundToInt()
+            .coerceIn(18, 99)
+
+        val topSongTitle = topSong?.title ?: "your #1 track"
+        val topArtistName = topArtist?.name ?: "your #1 artist"
+        val topSongMinutes = ((topSong?.playTimeMs ?: 0L) / 60_000L).coerceAtLeast(1L)
+        val topArtistMinutes = ((topArtist?.playTimeMs ?: 0L) / 60_000L).coerceAtLeast(1L)
+
+        val (stampLabel, headline, verdict) = when {
+            peakHour24 >= 22 || peakHour24 <= 4 -> Triple(
+                "3AM OVERTHINKER",
+                "Does Sleep Even Exist?",
+                "Your peak hour is $peakHourLabel and '$topSongTitle' did suspicious amounts of emotional heavy lifting."
+            )
+            topSong != null && (topSong.playCount >= 20 || topSongSharePct >= 18) -> Triple(
+                "LOOP HOSTAGE",
+                "Zero Impulse Control",
+                "You hammered '$topSongTitle' ${topSong.playCount} times ($topSongSharePct% of all minutes). Your replay button wants a restraining order."
+            )
+            topArtistSharePct >= 30 -> Triple(
+                "SINGLE ARTIST CULT",
+                "Blink Twice If Trapped",
+                "$topArtistName holds $topArtistSharePct% of your listening time. You do know other musicians exist, right?"
+            )
+            qualityPct >= 80 && totalMinutes >= 120L -> Triple(
+                "BITRATE SNOB",
+                "Too Fancy For Regular Audio",
+                "$qualityPct% Hi-Res/Lossless clarity. You definitely squint silently whenever a friend connects a cheap Bluetooth speaker."
+            )
+            uniqueSongsCount >= 35 && avgPlaysPerSong < 2.2 -> Triple(
+                "QUEUE ADHD",
+                "Commitment Issues Found",
+                "$uniqueSongsCount different tracks touched and barely anything replayed. You skip queues faster than playlists load."
+            )
+            else -> Triple(
+                "MAIN CHARACTER",
+                "Full Cinematic Delusion",
+                "$totalMinutes minutes of dramatic headphone pacing led by $topArtistName at $peakHourLabel."
+            )
+        }
+
+        val replayReceipt = if (topSong != null && topSong.playCount >= 5) {
+            WrappedRoastReceipt(
+                badge = "${topSong.playCount}x LOOP",
+                title = topSongTitle,
+                roast = "$topSongMinutes mins on one song. Even the chorus wants to unionize."
+            )
+        } else {
+            WrappedRoastReceipt(
+                badge = "$topArtistSharePct% SHARE",
+                title = topArtistName,
+                roast = "$topArtistMinutes mins clocked — unpaid PR manager status unlocked."
+            )
+        }
+
+        val clockReceipt = if (streakDays >= 7) {
+            WrappedRoastReceipt(
+                badge = "${streakDays}D STREAK",
+                title = "$peakHourLabel Peak",
+                roast = "$streakDays straight days of noise. Complete silence scares you, doesn't it?"
+            )
+        } else {
+            WrappedRoastReceipt(
+                badge = "$peakHourLabel",
+                title = "${streakDays}-Day Longest Streak",
+                roast = "Showing up reliably around $peakHourLabel—headphones glued on."
+            )
+        }
+
+        val audioReceipt = if (qualityPct >= 75) {
+            WrappedRoastReceipt(
+                badge = "$qualityPct% HI-RES",
+                title = "$artistCount Artists Rotated",
+                roast = "Golden-ears mode at $qualityPct% lossless/max clarity. Normal MP3s hurt your feelings."
+            )
+        } else {
+            WrappedRoastReceipt(
+                badge = "$uniqueSongsCount SONGS",
+                title = "$qualityPct% High Clarity",
+                roast = "Pure chaos over spec sheets across $artistCount different artists."
+            )
+        }
+
+        val funnyComparison = if (totalMinutes >= 180L) {
+            val movieEquiv = String.format(Locale.US, "%.1f", totalMinutes / 120.0)
+            "$totalMinutes mins = $movieEquiv full movies back-to-back with zero bathroom breaks"
+        } else {
+            val loopEquiv = (totalMinutes / 3.5).roundToInt().coerceAtLeast(1)
+            "$totalMinutes mins = ~$loopEquiv straight loops before touching grass"
+        }
+
+        val altRoasts = listOf(
+            verdict,
+            "$topArtistName owes you royalties for $topArtistMinutes mins of dedicated free promotion.",
+            "$totalPlaysCount plays across $uniqueSongsCount tracks—your Pause button is basically decorative."
+        )
+
+        return WrappedRoastReport(
+            stampLabel = stampLabel,
+            headline = headline,
+            verdict = verdict,
+            obsessionScorePct = obsessionPct,
+            funnyComparison = funnyComparison,
+            receipts = listOf(replayReceipt, clockReceipt, audioReceipt),
+            altRoasts = altRoasts
+        )
+    }
+
+    private fun computeCommunityRoast(
+        totalMinutes: Long,
+        totalPlays: Long,
+        maxCommunityStreak: Int,
+        uniqueSongsCount: Int,
+        topArtist: WrappedArtistStat?,
+        topSong: WrappedSongStat?
+    ): WrappedRoastReport {
+        val topSongTitle = topSong?.title ?: "Top Community Anthem"
+        val topArtistName = topArtist?.name ?: "Featured Artists"
+        val topPlays = topSong?.playCount ?: 1
+        val obsessionPct = minOf(97, maxOf(58, 52 + topPlays / 4))
+        val verdict = "Everyone on A1 Swaara collectively spammed '$topSongTitle' ($topPlays plays). Originality took a holiday."
+
+        val receipts = listOf(
+            WrappedRoastReceipt(
+                badge = "${topPlays}x CROWD HIT",
+                title = topSongTitle,
+                roast = "Shared custody anthem of the whole Swaara community."
+            ),
+            WrappedRoastReceipt(
+                badge = "${maxCommunityStreak}D RECORD",
+                title = "9 PM Peak Traffic",
+                roast = "Top listener held a $maxCommunityStreak-day streak without touching silence."
+            ),
+            WrappedRoastReceipt(
+                badge = "$uniqueSongsCount CHARTS",
+                title = "$topArtistName Leads",
+                roast = "$totalPlays global plays clocked across A1 Swaara charts."
+            )
+        )
+
+        val hoursEquiv = (totalMinutes / 60.0).roundToInt().coerceAtLeast(1)
+        return WrappedRoastReport(
+            stampLabel = "HIVEMIND AUDIT",
+            headline = "Shared Braincell Playlist",
+            verdict = verdict,
+            obsessionScorePct = obsessionPct,
+            funnyComparison = "$totalMinutes community mins = $hoursEquiv nonstop concert hours",
+            receipts = receipts,
+            altRoasts = listOf(
+                verdict,
+                "$topArtistName practically owns A1 Swaara trending charts right now.",
+                "$totalPlays global streams proved nobody can resist '$topSongTitle'. Play a few tracks to unlock your personal roast!"
+            )
+        )
     }
 
     private class MutableSongAccum(

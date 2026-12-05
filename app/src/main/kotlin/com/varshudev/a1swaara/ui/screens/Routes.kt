@@ -155,7 +155,7 @@ fun RouteHandlerScope.GlobalRoutes() {
     wrappedRoute { year ->
         SwaaraWrappedScreen(
             initialYear = year,
-            onDismiss = { pop() }
+            onDismiss = { replace(null) }
         )
     }
 

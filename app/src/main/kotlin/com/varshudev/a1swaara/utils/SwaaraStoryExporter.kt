@@ -45,6 +45,17 @@ import java.nio.ByteBuffer
 object SwaaraStoryExporter {
     private const val TAG = "SwaaraStoryExporter"
     const val WEB_SHARE_BASE = "https://youtube.com/watch?v="
+    private const val INSTAGRAM_PACKAGE = "com.instagram.android"
+    private const val ACTION_INSTAGRAM_STORY = "com.instagram.share.ADD_TO_STORY"
+
+    fun isInstagramInstalled(context: Context): Boolean {
+        return try {
+            context.packageManager.getPackageInfo(INSTAGRAM_PACKAGE, 0)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     /** Loads artwork bitmap asynchronously from URL or cache with software config */
     suspend fun loadArtworkBitmap(context: Context, artworkUrl: String?): Bitmap? = withContext(Dispatchers.IO) {
@@ -1060,6 +1071,168 @@ object SwaaraStoryExporter {
         bitmap
     }
 
+    private fun buildWrapShareText(summary: SwaaraWrappedSummary): String {
+        val label = if (summary.isCommunityFallback) "A1 Swaara Global Wrap" else "My ${summary.year} A1 Swaara Wrap"
+        return "$label — ${summary.totalMinutes} minutes listened • ${summary.persona.title}\nhttps://swaara.devs.li"
+    }
+
+    /** Wraps any captured Wrap slide bitmap into a clean 1080x1920 9:16 card with branding footer. */
+    private fun renderWrapSlideBitmap(
+        capturedSlide: Bitmap,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ): Bitmap {
+        val width = 1080
+        val height = 1920
+        val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+
+        val bgPaint = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(edition.bgTopHex.toInt(), edition.bgBottomHex.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        val srcW = capturedSlide.width.toFloat().coerceAtLeast(1f)
+        val srcH = capturedSlide.height.toFloat().coerceAtLeast(1f)
+        val availH = height - 140f
+        val scale = minOf(width.toFloat() / srcW, availH / srcH)
+        val drawW = srcW * scale
+        val drawH = srcH * scale
+        val left = (width - drawW) / 2f
+        val top = ((availH - drawH) / 2f).coerceAtLeast(24f)
+        val dst = RectF(left, top, left + drawW, top + drawH)
+
+        val rounded = getRoundedCornerBitmap(ensureSoftwareBitmap(capturedSlide), 52f)
+        canvas.drawBitmap(rounded, Rect(0, 0, rounded.width, rounded.height), dst, Paint(Paint.FILTER_BITMAP_FLAG))
+        if (rounded !== capturedSlide) rounded.recycle()
+
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (edition.isLightSurface) 0xFF111114.toInt() else 0xFFFFFFFF.toInt()
+            alpha = 215
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val wrapBadge = if (summary.isCommunityFallback) "GLOBAL WRAP ${summary.year}" else "MY ${summary.year} WRAP"
+        canvas.drawText("$wrapBadge  •  A1 SWAARA  •  swaara.devs.li", width / 2f, height - 62f, footerPaint)
+        return out
+    }
+
+    private suspend fun shareWrapBitmapToInstagram(
+        context: Context,
+        bitmap: Bitmap,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ) {
+        val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
+        val file = File(cachePath, "swaara_wrap_ig_${System.currentTimeMillis()}.png")
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+        val topHex = String.format("#%06X", 0xFFFFFF and edition.bgTopHex.toInt())
+        val bottomHex = String.format("#%06X", 0xFFFFFF and edition.bgBottomHex.toInt())
+
+        val storyIntent = Intent(ACTION_INSTAGRAM_STORY).apply {
+            setPackage(INSTAGRAM_PACKAGE)
+            setDataAndType(uri, "image/png")
+            clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
+            putExtra("source_application", context.packageName)
+            putExtra("content_url", "https://swaara.devs.li")
+            putExtra("top_background_color", topHex)
+            putExtra("bottom_background_color", bottomHex)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.grantUriPermission(INSTAGRAM_PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        val pm = context.packageManager
+        if (storyIntent.resolveActivity(pm) != null) {
+            withContext(Dispatchers.Main) {
+                context.startActivity(storyIntent)
+            }
+            return
+        }
+
+        // Fallback 1: Direct share into Instagram (Feed / DM / Reels picker) if installed
+        if (isInstagramInstalled(context)) {
+            val directInstagram = Intent(Intent.ACTION_SEND).apply {
+                setPackage(INSTAGRAM_PACKAGE)
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
+                clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (directInstagram.resolveActivity(pm) != null) {
+                withContext(Dispatchers.Main) {
+                    context.startActivity(directInstagram)
+                }
+                return
+            }
+        }
+
+        // Fallback 2: Standard Android share sheet
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
+            clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(shareIntent, "Share Swaara Wrap to...").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        withContext(Dispatchers.Main) {
+            context.toast("Instagram not found — opening share sheet")
+            context.startActivity(chooser)
+        }
+    }
+
+    /** Shares the 1080x1920 Swaara Wrap Poster directly to Instagram Stories (with safe fallback). */
+    suspend fun shareWrappedToInstagramStory(
+        context: Context,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = createWrappedPosterBitmap(context, summary, edition)
+            shareWrapBitmapToInstagram(context, bitmap, summary, edition)
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share Wrap poster to Instagram", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to open Instagram Story: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    /** Shares any captured live Wrap slide directly to Instagram Stories. */
+    suspend fun shareWrappedSlideToInstagram(
+        context: Context,
+        capturedSlide: Bitmap,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val formatted = renderWrapSlideBitmap(capturedSlide, summary, edition)
+            if (!capturedSlide.isRecycled) capturedSlide.recycle()
+            shareWrapBitmapToInstagram(context, formatted, summary, edition)
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share Wrap slide to Instagram", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to share slide to Instagram: ${e.localizedMessage}")
+            }
+        }
+    }
+
     suspend fun shareWrappedPoster(
         context: Context,
         summary: SwaaraWrappedSummary,
@@ -1078,8 +1251,8 @@ object SwaaraStoryExporter {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                val label = if (summary.isCommunityFallback) "A1 Swaara Global Wrap" else "My ${summary.year} A1 Swaara Wrap"
-                putExtra(Intent.EXTRA_TEXT, "$label — ${summary.totalMinutes} minutes listened • ${summary.persona.title}\nhttps://swaara.devs.li")
+                putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
+                clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(shareIntent, "Share Swaara Wrap Card...").apply {

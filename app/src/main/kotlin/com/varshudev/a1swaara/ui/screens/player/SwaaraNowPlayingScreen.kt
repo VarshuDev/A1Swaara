@@ -381,48 +381,7 @@ fun SwaaraNowPlayingScreen(
         }
     }
 
-    // Realtime Live Jam Host Playback Sync to SwaaraJamEngine
-    LaunchedEffect(activeJamRoom?.roomCode, activeJamRoom?.isHost, videoId, isPlaying, (currentPosition / 2500)) {
-        activeJamRoom?.let { room ->
-            if (room.isHost && !videoId.isNullOrBlank()) {
-                coroutineScope.launch {
-                    SwaaraJamEngine.updatePlayback(
-                        songId = videoId,
-                        title = title,
-                        artist = artist,
-                        artworkUrl = artworkUri,
-                        isPlaying = isPlaying,
-                        positionMs = currentPosition
-                    )
-                }
-            }
-        }
-    }
-
-    // Realtime Live Jam Listener Playback Sync from SwaaraJamEngine
-    LaunchedEffect(activeJamRoom?.currentSongId, activeJamRoom?.isPlaying, activeJamRoom?.playbackUpdatedAt) {
-        val room = activeJamRoom
-        if (room != null && !room.isHost && room.currentSongId.isNotBlank()) {
-            if (videoId != room.currentSongId) {
-                binder.playTrack(
-                    videoId = room.currentSongId,
-                    title = room.currentTitle,
-                    artist = room.currentArtist,
-                    thumbnailUrl = room.currentArtworkUrl
-                )
-            }
-            val elapsed = if (room.isPlaying) (System.currentTimeMillis() - room.playbackUpdatedAt).coerceAtLeast(0) else 0L
-            val targetPos = room.playbackPositionMs + elapsed
-            if (kotlin.math.abs(currentPosition - targetPos) > 2000) {
-                player.seekTo(targetPos)
-            }
-            if (room.isPlaying && !player.shouldBePlaying) {
-                player.play()
-            } else if (!room.isPlaying && player.shouldBePlaying) {
-                player.pause()
-            }
-        }
-    }
+    // Live Jam host & listener sync run continuously in PlayerService across all screens.
 
     // Crowdsourced Community Play Reporting (played > 15s)
     LaunchedEffect(videoId) {
@@ -1488,20 +1447,19 @@ fun SwaaraNowPlayingScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Dismiss / Collapse Pill Button
+                        // Dismiss / Collapse Pill Button (Weightless Apple/Tidal chrome)
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(SwaaraElevatedSurface.copy(alpha = 0.85f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.chevron_back),
+                                painter = painterResource(id = R.drawable.chevron_down),
                                 contentDescription = "Back",
                                 tint = SwaaraPrimaryText,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -1626,80 +1584,81 @@ fun SwaaraNowPlayingScreen(
                             }
                         }
 
-                        // Quick Action Buttons: Swaara Connect & Add to Playlist
+                        // Quick Action Buttons: Swaara Connect & Add to Playlist (Quiet frosted chrome)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Swaara Connect Handoff Button
                             IconButton(
                                 onClick = { showConnectSheet = true },
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(SwaaraElevatedSurface.copy(alpha = 0.85f))
-                                    .border(1.dp, SwaaraCyan.copy(alpha = 0.45f), CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.radio),
                                     contentDescription = "Swaara Connect",
-                                    tint = SwaaraCyan,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = SwaaraPrimaryText,
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
 
-                            // Add to Playlist
                             IconButton(
                                 onClick = { showAddToPlaylistSheet = true },
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(SwaaraElevatedSurface.copy(alpha = 0.85f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.bookmark_outline),
                                     contentDescription = "Add to Playlist",
                                     tint = SwaaraPrimaryText,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                     }
 
-                    // Live Jam Room Active Badge (if in a session)
-                    if (activeJamRoom != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            SwaaraViolet.copy(alpha = 0.35f),
-                                            SwaaraCyan.copy(alpha = 0.20f)
-                                        )
-                                    )
-                                )
-                                .border(1.dp, SwaaraViolet.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-                                .clickable { liveJamRoute.global() }
-                                .padding(horizontal = 14.dp, vertical = 6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.radio),
-                                    contentDescription = null,
-                                    tint = SwaaraCyan,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Live Jam: ${activeJamRoom!!.roomCode}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
+                    // Always-Accessible Live Jam Pill (Live status when active, 1-tap launch when idle)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val jamRoomSnapshot = activeJamRoom
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (jamRoomSnapshot != null) Color(0x2910B981)
+                                else Color.White.copy(alpha = 0.07f)
+                            )
+                            .border(
+                                1.dp,
+                                if (jamRoomSnapshot != null) Color(0x7334D399) else Color.White.copy(alpha = 0.12f),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable {
+                                if (jamRoomSnapshot != null) liveJamRoute.global() else jamHubRoute.global()
                             }
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (jamRoomSnapshot != null) Color(0xFF34D399) else Color.White.copy(alpha = 0.55f))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (jamRoomSnapshot != null) {
+                                    "Live Jam · ${jamRoomSnapshot.roomCode} · ${jamRoomSnapshot.activeListenersCount} in sync"
+                                } else {
+                                    "Start / Join Live Jam"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (jamRoomSnapshot != null) Color(0xFFA7F3D0) else SwaaraPrimaryText.copy(alpha = 0.85f)
+                            )
                         }
                     }
 
@@ -1815,27 +1774,28 @@ fun SwaaraNowPlayingScreen(
                                 )
                             }
 
-                            // Artwork Container with Spring Shadow and Gesture Support
+                            // Artwork Container with Spring Play/Pause Scale, Deep Ambient Shadow & Swipe Gestures
+                            val artScale by animateFloatAsState(
+                                targetValue = if (isPlaying) 1f else 0.92f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                                label = "artworkSpringScale"
+                            )
                             Box(
                                 modifier = Modifier
                                     .size(dynamicArtworkSize)
+                                    .scale(artScale)
                                     .shadow(
-                                        elevation = 32.dp,
-                                        shape = RoundedCornerShape(28.dp),
+                                        elevation = if (isPlaying) 32.dp else 14.dp,
+                                        shape = RoundedCornerShape(26.dp),
                                         ambientColor = Color.Black.copy(alpha = 0.85f),
-                                        spotColor = ambientColors.dominant.copy(alpha = 0.55f)
+                                        spotColor = ambientColors.dominant.copy(alpha = 0.50f)
                                     )
-                                    .clip(RoundedCornerShape(28.dp))
+                                    .clip(RoundedCornerShape(26.dp))
                                     .background(SwaaraElevatedSurface)
                                     .border(
-                                        1.5.dp,
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.18f),
-                                                Color.White.copy(alpha = 0.04f)
-                                            )
-                                        ),
-                                        RoundedCornerShape(28.dp)
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.14f),
+                                        RoundedCornerShape(26.dp)
                                     )
                                     .pointerInput(Unit) {
                                         detectHorizontalDragGestures(
@@ -1929,153 +1889,155 @@ fun SwaaraNowPlayingScreen(
 
                     Spacer(modifier = Modifier.weight(0.45f))
 
-                    // 3. Typographic Information Hierarchy (Song Title, Clickable Artist Pill, Audio Quality Badge)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
+                    // 3. Left-Aligned Flagship Metadata + Inline Favorite Heart & Share + Quiet Frosted Spec Pills
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = title,
-                            color = SwaaraPrimaryText,
-                            fontSize = if (title.length > 28) 19.sp else 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 26.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        // Clickable Artist Pill (Bounded width to prevent edge overflow)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .widthIn(max = screenWidth - 48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(onClick = navigateToArtist)
-                                .background(Color.White.copy(alpha = 0.07f))
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.person),
-                                contentDescription = null,
-                                tint = SwaaraCyan,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = artist,
+                                text = title,
                                 color = SwaaraPrimaryText,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = if (title.length > 26) 19.sp else 22.sp,
+                                fontWeight = FontWeight.Black,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Start
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                painter = painterResource(R.drawable.chevron_forward),
-                                contentDescription = "See Artist",
-                                tint = SwaaraCyan.copy(alpha = 0.7f),
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
 
-                        // Studio Audio Spec Pill + Audio Language Selector Pill (when multi-language tracks exist)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(SwaaraDeepSurface.copy(alpha = 0.90f))
-                                    .border(
-                                        1.dp,
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                SwaaraViolet.copy(alpha = 0.60f),
-                                                SwaaraMagenta.copy(alpha = 0.35f)
-                                            )
-                                        ),
-                                        RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { showAudioQualitySheet = true }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = navigateToArtist)
+                                    .padding(vertical = 2.dp)
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.equalizer),
-                                    contentDescription = null,
-                                    tint = SwaaraViolet,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = dynamicAudioBadgeText,
-                                    color = SwaaraViolet,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.5.sp,
+                                    text = artist,
+                                    color = Color.White.copy(alpha = 0.74f),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
-                                    softWrap = false
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Icon(
-                                    painter = painterResource(id = R.drawable.chevron_down),
-                                    contentDescription = "Change Audio Quality",
-                                    tint = SwaaraViolet.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(11.dp)
+                                    painter = painterResource(R.drawable.chevron_forward),
+                                    contentDescription = "See Artist",
+                                    tint = Color.White.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(13.dp)
                                 )
                             }
 
-                            if (availableAudioTracks.size > 1) {
+                            Spacer(modifier = Modifier.height(7.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(SwaaraDeepSurface.copy(alpha = 0.92f))
-                                        .border(
-                                            1.dp,
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    SwaaraCyan.copy(alpha = 0.70f),
-                                                    SwaaraMagenta.copy(alpha = 0.45f)
-                                                )
-                                            ),
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .clickable { showAudioLanguageSheet = true }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color.White.copy(alpha = 0.10f))
+                                        .clickable { showAudioQualitySheet = true }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.radio),
-                                        contentDescription = null,
-                                        tint = SwaaraCyan,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
-                                        text = activeAudioTrack?.displayName ?: "Audio Track",
-                                        color = SwaaraCyan,
+                                        text = dynamicAudioBadgeText,
+                                        color = Color(0xFFF5DFC6),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.4.sp,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        softWrap = false
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Icon(
                                         painter = painterResource(id = R.drawable.chevron_down),
-                                        contentDescription = "Select Audio Language",
-                                        tint = SwaaraCyan.copy(alpha = 0.80f),
-                                        modifier = Modifier.size(11.dp)
+                                        contentDescription = "Change Audio Quality",
+                                        tint = Color(0xFFF5DFC6).copy(alpha = 0.8f),
+                                        modifier = Modifier.size(10.dp)
                                     )
                                 }
+
+                                if (availableAudioTracks.size > 1) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .clickable { showAudioLanguageSheet = true }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = activeAudioTrack?.displayName ?: "Audio",
+                                            color = Color(0xFFC4E6FF),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.chevron_down),
+                                            contentDescription = "Select Audio Language",
+                                            tint = Color(0xFFC4E6FF).copy(alpha = 0.8f),
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
+                        // Inline Heart & Share Actions
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    currentMediaItem?.mediaId?.let { id ->
+                                        coroutineScope.launch(Dispatchers.IO) {
+                                            val liked = Database.likedAtNow(id)
+                                            Database.like(id, if (liked == null) System.currentTimeMillis() else null)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = if (isLiked) R.drawable.heart else R.drawable.heart_outline),
+                                    contentDescription = "Favorite",
+                                    tint = if (isLiked) Color(0xFFFF3B6B) else SwaaraPrimaryText,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { showShareSongSheet = true },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.share_social),
+                                    contentDescription = "Share Song",
+                                    tint = SwaaraPrimaryText,
+                                    modifier = Modifier.size(17.dp)
+                                )
                             }
                         }
                     }
@@ -2280,27 +2242,22 @@ fun SwaaraNowPlayingScreen(
                             }
                         }
 
-                        // Col 3: Like / Favorite
+                        // Col 3: Live Jam (Listen Together)
                         Box(
                             modifier = Modifier.weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
                             IconButton(
                                 onClick = {
-                                    currentMediaItem?.mediaId?.let { id ->
-                                        coroutineScope.launch(Dispatchers.IO) {
-                                            val liked = Database.likedAtNow(id)
-                                            Database.like(id, if (liked == null) System.currentTimeMillis() else null)
-                                        }
-                                    }
+                                    if (activeJamRoom != null) liveJamRoute.global() else jamHubRoute.global()
                                 },
                                 modifier = Modifier.size(44.dp)
                             ) {
                                 Icon(
-                                    painter = painterResource(id = if (isLiked) R.drawable.heart else R.drawable.heart_outline),
-                                    contentDescription = "Favorite",
-                                    tint = if (isLiked) SwaaraMagenta else SwaaraSecondaryText,
-                                    modifier = Modifier.size(23.dp)
+                                    painter = painterResource(id = R.drawable.radio),
+                                    contentDescription = "Live Jam",
+                                    tint = if (activeJamRoom != null) Color(0xFF34D399) else SwaaraSecondaryText,
+                                    modifier = Modifier.size(21.dp)
                                 )
                             }
                         }

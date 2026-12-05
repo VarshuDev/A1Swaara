@@ -39,9 +39,10 @@ private data class SparkSeed(
 )
 
 /**
- * Full-bleed kinetic Canvas backgrounds for all 7 Swaara Wrap story slides.
+ * Full-bleed kinetic Canvas backgrounds for all 8 Swaara Wrap story slides.
  * Uses smooth continuous wave ribbons, topographic contours, rotating sunburst rays,
- * silkscreen wave hills, diagonal tempo bands, and drifting Aura clouds.
+ * silkscreen wave hills, diagonal tempo bands, roast hazard lasers + spectrum,
+ * and drifting Aura clouds.
  */
 @Composable
 fun SwaaraWrappedSlideBackground(
@@ -226,6 +227,55 @@ fun SwaaraWrappedSlideBackground(
             }
 
             5 -> {
+                // Slide 5: Swaara Roast Hazard Canvas — Deep Crimson Charcoal + Sweeping Alert Lasers + Dancing Spectrum
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFF140710), Color(0xFF0D0A12), Color(0xFF210818)),
+                        start = Offset.Zero,
+                        end = Offset(w, h)
+                    )
+                )
+
+                val hazardPivot = Offset(w * 0.5f, h * 0.25f)
+                val maxRing = w * 0.72f
+                val beatProg = (phase / (2f * PI.toFloat()) * 2f) % 1f
+                for (r in 0 until 4) {
+                    val f = (beatProg + r / 4f) % 1f
+                    val alpha = (1f - f).coerceIn(0f, 1f) * 0.34f
+                    drawCircle(
+                        color = if (r % 2 == 0) Color(0xFFFF2D55).copy(alpha = alpha) else Color(0xFFD6FF38).copy(alpha = alpha * 0.85f),
+                        radius = f * maxRing,
+                        center = hazardPivot,
+                        style = Stroke(width = (2.5f + (1f - f) * 5f).dp.toPx())
+                    )
+                }
+
+                rotate(degrees = 14f, pivot = Offset(w * 0.5f, h * 0.5f)) {
+                    for (stripe in -3..3) {
+                        val sy = h * 0.48f + stripe * 96.dp.toPx() + cos(phase * 1.3f + stripe) * 18.dp.toPx()
+                        drawRect(
+                            color = if (stripe % 2 == 0) Color(0x1AFF2D55) else Color(0x14D6FF38),
+                            topLeft = Offset(-w * 0.4f, sy),
+                            size = Size(w * 1.8f, 20.dp.toPx())
+                        )
+                    }
+                }
+
+                // Bottom dancing spectrum bars
+                val barCount = 16
+                val barSlot = w / barCount
+                for (b in 0 until barCount) {
+                    val pulse = 0.25f + 0.75f * abs(sin(phase * 2f + b * 0.55f))
+                    val barH = (18f + pulse * 64f).dp.toPx()
+                    drawRect(
+                        color = if (b % 3 == 0) Color(0x48D6FF38) else Color(0x4DFF2D55),
+                        topLeft = Offset(b * barSlot + barSlot * 0.22f, h - barH),
+                        size = Size(barSlot * 0.56f, barH)
+                    )
+                }
+            }
+
+            6 -> {
                 // Slide 6: Deep Plum + Drifting 3-Octave Aura Clouds + Twinkling Stars
                 drawRect(Color(0xFF0F081E))
 

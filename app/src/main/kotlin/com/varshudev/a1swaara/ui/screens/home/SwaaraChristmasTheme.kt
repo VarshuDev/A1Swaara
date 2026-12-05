@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,10 +22,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,28 +39,32 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.varshudev.a1swaara.R
-import com.varshudev.a1swaara.ui.components.SwaaraPrimaryText
-import com.varshudev.a1swaara.ui.components.SwaaraSecondaryText
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-private val ChristmasCrimson = Color(0xFFFF335E)
-private val ChristmasPine = Color(0xFF0FE39A)
-private val ChristmasGold = Color(0xFFFFD166)
-private val ChristmasIce = Color(0xFF8BE9FD)
-private val ChristmasVelvetDark = Color(0xFF210A15)
-private val ChristmasPineDark = Color(0xFF0A1D19)
-private val ChristmasSurface = Color(0xFF14111A)
+private val HolidayBurgundy = Color(0xFF8F1526)
+private val HolidayWine = Color(0xFF520D1B)
+private val HolidayPineDeep = Color(0xFF141B19)
+private val HolidayCream = Color(0xFFF6E7CB)
+private val HolidayAmber = Color(0xFFFFD699)
+
+private data class BokehOrb(
+    val xRatio: Float,
+    val yRatio: Float,
+    val radiusDp: Float,
+    val color: Color,
+    val phase: Float,
+    val speed: Float
+)
 
 private data class SnowFlake(
     val xRatio: Float,
@@ -69,12 +74,11 @@ private data class SnowFlake(
     val alpha: Float,
     val swayAmplitudeDp: Float,
     val swayCycles: Float,
-    val phase: Float,
-    val isTintedIce: Boolean
+    val phase: Float
 )
 
 /**
- * Pointer-transparent, 60fps ambient winter snowfall + subtle top holiday aurora.
+ * Pointer-transparent soft out-of-focus fairy-light photography bokeh + realistic radial snowfall.
  */
 @Composable
 fun SwaaraChristmasSnowfallOverlay(
@@ -87,62 +91,79 @@ fun SwaaraChristmasSnowfallOverlay(
         exit = fadeOut(tween(400)),
         modifier = modifier
     ) {
+        val orbs = remember {
+            listOf(
+                BokehOrb(0.82f, 0.14f, 88f, Color(0xFFFFC66C), 0.2f, 1f),
+                BokehOrb(0.90f, 0.30f, 72f, Color(0xFFC92A42), 1.4f, 1f),
+                BokehOrb(0.16f, 0.12f, 68f, Color(0xFFFFD48C), 2.8f, 1f),
+                BokehOrb(0.66f, 0.24f, 76f, Color(0xFFE87A3D), 4.1f, 1f)
+            )
+        }
+
         val flakes = remember {
             val rng = Random(20261225)
-            List(38) { idx ->
+            List(36) { idx ->
+                val tier = idx % 3
                 SnowFlake(
                     xRatio = rng.nextFloat(),
                     yOffset = rng.nextFloat(),
-                    speedMultiplier = listOf(1f, 2f, 3f)[idx % 3], // Integer cycles keep loop seamless
-                    radiusDp = 1.4f + rng.nextFloat() * 2.6f,
-                    alpha = 0.22f + rng.nextFloat() * 0.55f,
-                    swayAmplitudeDp = 8f + rng.nextFloat() * 14f,
+                    speedMultiplier = listOf(1f, 2f, 3f)[tier],
+                    radiusDp = when (tier) {
+                        0 -> 1.8f
+                        1 -> 3.0f
+                        else -> 5.2f
+                    },
+                    alpha = when (tier) {
+                        0 -> 0.24f
+                        1 -> 0.36f
+                        else -> 0.12f
+                    },
+                    swayAmplitudeDp = 6f + rng.nextFloat() * 10f,
                     swayCycles = listOf(1f, 2f)[idx % 2],
-                    phase = rng.nextFloat() * (2f * PI.toFloat()),
-                    isTintedIce = idx % 5 == 0
+                    phase = rng.nextFloat() * (2f * PI.toFloat())
                 )
             }
         }
 
-        val transition = rememberInfiniteTransition(label = "christmasSnow")
+        val transition = rememberInfiniteTransition(label = "editorialWinter")
         val progress by transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 16000, easing = LinearEasing),
+                animation = tween(durationMillis = 18000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "snowProgress"
-        )
-
-        val twinkle by transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2400, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "snowTwinkle"
+            label = "winterDrift"
         )
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Subtle winter aurora glow across top header
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        ChristmasCrimson.copy(alpha = 0.11f * twinkle),
-                        ChristmasPine.copy(alpha = 0.06f),
-                        Color.Transparent
+            // Soft out-of-focus warm photography bokeh washes (only upper ambient zone)
+            orbs.forEach { orb ->
+                val driftX = cos(progress * 2f * PI.toFloat() * orb.speed + orb.phase) * 10.dp.toPx()
+                val driftY = sin(progress * 2f * PI.toFloat() * orb.speed + orb.phase) * 8.dp.toPx()
+                val cx = orb.xRatio * w + driftX
+                val cy = orb.yRatio * h + driftY
+                val r = orb.radiusDp.dp.toPx()
+                val pulse = 0.055f + 0.035f * sin(progress * 2f * PI.toFloat() * 2f + orb.phase)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            orb.color.copy(alpha = pulse),
+                            orb.color.copy(alpha = pulse * 0.4f),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = r
                     ),
-                    startY = 0f,
-                    endY = h * 0.28f
-                ),
-                size = size
-            )
+                    radius = r,
+                    center = Offset(cx, cy)
+                )
+            }
 
+            // Soft radial-blurred falling snow motes (zero sharp hard-edged dots)
             flakes.forEach { flake ->
                 val rawY = (flake.yOffset + progress * flake.speedMultiplier) % 1f
                 val y = rawY * h
@@ -151,109 +172,42 @@ fun SwaaraChristmasSnowfallOverlay(
                 val x = (flake.xRatio * w + swayPx).coerceIn(0f, w)
                 val radiusPx = flake.radiusDp.dp.toPx()
 
-                // Fade gently at very top & bottom edges
                 val edgeFade = when {
-                    rawY < 0.06f -> rawY / 0.06f
-                    rawY > 0.88f -> (1f - rawY) / 0.12f
+                    rawY < 0.08f -> rawY / 0.08f
+                    rawY > 0.85f -> (1f - rawY) / 0.15f
                     else -> 1f
                 }.coerceIn(0f, 1f)
 
-                val color = if (flake.isTintedIce) ChristmasIce else Color.White
-
-                // Soft outer halo for larger flakes
-                if (flake.radiusDp > 2.6f) {
+                val a = flake.alpha * edgeFade
+                if (a > 0.01f) {
                     drawCircle(
-                        color = color.copy(alpha = flake.alpha * 0.22f * edgeFade),
-                        radius = radiusPx * 2.2f,
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFFAF4).copy(alpha = a),
+                                Color.Transparent
+                            ),
+                            center = Offset(x, y),
+                            radius = radiusPx
+                        ),
+                        radius = radiusPx,
                         center = Offset(x, y)
                     )
                 }
-
-                drawCircle(
-                    color = color.copy(alpha = flake.alpha * edgeFade),
-                    radius = radiusPx,
-                    center = Offset(x, y)
-                )
             }
         }
     }
 }
 
 /**
- * Festive twinkling holiday string lights strip rendered cleanly beneath the Home header.
+ * Intentionally kept clean — Apple/Spotify editorial holiday aesthetic drops the busy string-lights header divider.
  */
 @Composable
 fun SwaaraChristmasLightsDivider(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "holidayLights")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "lightsPhase"
-    )
-
-    val bulbColors = remember {
-        listOf(ChristmasGold, ChristmasCrimson, ChristmasPine, ChristmasIce)
-    }
-
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(22.dp)
-            .padding(horizontal = 16.dp)
-    ) {
-        val w = size.width
-        val count = 13
-        val spacing = w / (count + 1)
-
-        // Subtle dark metallic garland wire with gentle scalloped sag
-        val wirePath = Path()
-        wirePath.moveTo(0f, 3.dp.toPx())
-        for (i in 0..count) {
-            val startX = i * spacing
-            val endX = if (i == count) w else (i + 1) * spacing
-            val midX = (startX + endX) / 2f
-            wirePath.quadraticTo(midX, 11.dp.toPx(), endX, 4.dp.toPx())
-        }
-        drawPath(
-            path = wirePath,
-            color = Color.White.copy(alpha = 0.14f),
-            style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
-        )
-
-        for (i in 1..count) {
-            val cx = i * spacing
-            val cy = 8.dp.toPx()
-            val color = bulbColors[(i - 1) % bulbColors.size]
-            val pulse = 0.45f + 0.55f * ((sin(phase + i * 0.95f) + 1f) * 0.5f)
-
-            // Warm outer glow
-            drawCircle(
-                color = color.copy(alpha = 0.28f * pulse),
-                radius = 7.5.dp.toPx(),
-                center = Offset(cx, cy + 2.dp.toPx())
-            )
-            // Bulb filament core
-            drawCircle(
-                color = color.copy(alpha = 0.92f * pulse + 0.08f),
-                radius = 2.6.dp.toPx(),
-                center = Offset(cx, cy + 2.dp.toPx())
-            )
-            // Tiny socket cap
-            drawCircle(
-                color = Color(0xFF2B2B38),
-                radius = 1.6.dp.toPx(),
-                center = Offset(cx, cy - 0.8.dp.toPx())
-            )
-        }
-    }
+    // Intentionally empty for a clean editorial Home header.
 }
 
 /**
- * Luxury Christmas Winter Edition hero card for the Home Screen.
+ * Editorial Holiday Classics feature card (real cover stack collage, warm vignette lighting, white Play Mix pill).
  */
 @Composable
 fun SwaaraChristmasHeroCard(
@@ -262,33 +216,15 @@ fun SwaaraChristmasHeroCard(
     onPlayHolidayMix: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shimmerTransition = rememberInfiniteTransition(label = "christmasCardShimmer")
-    val shimmerOffset by shimmerTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
+    val breathTransition = rememberInfiniteTransition(label = "holidayCollageBreath")
+    val breath by breathTransition.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 1.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4500, easing = LinearEasing),
+            animation = tween(durationMillis = 4200, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "shimmer"
-    )
-    val starPulse by shimmerTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "starPulse"
-    )
-
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            ChristmasGold.copy(alpha = 0.55f + 0.35f * shimmerOffset),
-            ChristmasCrimson.copy(alpha = 0.75f),
-            ChristmasPine.copy(alpha = 0.65f),
-            ChristmasGold.copy(alpha = 0.5f)
-        )
+        label = "collageFloat"
     )
 
     Box(
@@ -296,117 +232,108 @@ fun SwaaraChristmasHeroCard(
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 6.dp)
             .shadow(
-                elevation = 16.dp,
-                shape = RoundedCornerShape(20.dp),
-                ambientColor = ChristmasCrimson.copy(alpha = 0.25f),
-                spotColor = ChristmasGold.copy(alpha = 0.25f)
+                elevation = 20.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = Color.Black.copy(alpha = 0.65f),
+                spotColor = Color.Black.copy(alpha = 0.65f)
             )
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        ChristmasVelvetDark,
-                        ChristmasSurface,
-                        ChristmasPineDark
+                        HolidayBurgundy,
+                        HolidayWine,
+                        HolidayPineDeep
                     )
                 )
             )
-            .border(1.2.dp, borderBrush, RoundedCornerShape(20.dp))
+            .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
             .clickable(onClick = onPlayHolidayMix)
-            .padding(16.dp)
     ) {
+        // Warm subtle photographic candlelight wash
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            HolidayAmber.copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = Offset(120f, 80f),
+                        radius = 420f
+                    )
+                )
+        )
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Holiday\nClassics",
+                    color = HolidayCream,
+                    fontSize = 23.sp,
+                    lineHeight = 25.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Fireside acoustics, timeless carols & late-night winter jazz",
+                    color = Color(0xFFFFF4E8).copy(alpha = 0.80f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.5.sp
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(ChristmasGold.copy(alpha = 0.16f))
-                            .border(0.8.dp, ChristmasGold.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color.White)
+                            .clickable(onClick = onPlayHolidayMix)
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                painter = painterResource(id = R.drawable.sparkles),
+                                painter = painterResource(id = R.drawable.play),
                                 contentDescription = null,
-                                tint = ChristmasGold,
+                                tint = Color(0xFF111114),
                                 modifier = Modifier.size(11.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "CHRISTMAS EDITION",
-                                color = ChristmasGold,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp
+                                text = "Play Mix",
+                                color = Color(0xFF111114),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
 
-                    // Toggle snowfall pill
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White.copy(alpha = 0.11f))
                             .clickable(onClick = onToggleSnow)
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = if (snowEnabled) "Snow On" else "Snow Off",
-                            color = if (snowEnabled) ChristmasIce else SwaaraSecondaryText,
-                            fontSize = 10.sp,
+                            color = HolidayCream.copy(alpha = 0.85f),
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "Winter Wonderland Mix",
-                    color = SwaaraPrimaryText,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.3).sp
-                )
-
-                Spacer(modifier = Modifier.height(3.dp))
-
-                Text(
-                    text = "Cozy festive hits, holiday jazz & fireplace acoustics",
-                    color = SwaaraSecondaryText,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Brush.horizontalGradient(listOf(ChristmasCrimson, ChristmasGold)))
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.play),
-                            contentDescription = null,
-                            tint = Color(0xFF14080C),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Play Holiday Mix",
-                            color = Color(0xFF14080C),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
@@ -414,96 +341,57 @@ fun SwaaraChristmasHeroCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Animated Vector Christmas Tree + Golden Star Emblem
+            // 3 Fanned Real Holiday Album Covers with subtle parallax breath
             Box(
                 modifier = Modifier
-                    .size(82.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.25f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp)),
+                    .width(134.dp)
+                    .height(114.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.size(68.dp)) {
-                    val cx = size.width / 2f
-                    val h = size.height
-
-                    // Tree glow
-                    drawCircle(
-                        color = ChristmasPine.copy(alpha = 0.16f * starPulse),
-                        radius = size.width * 0.45f,
-                        center = Offset(cx, h * 0.55f)
-                    )
-
-                    // Top golden star glow
-                    val starCenter = Offset(cx, h * 0.16f)
-                    drawCircle(
-                        color = ChristmasGold.copy(alpha = 0.35f * starPulse),
-                        radius = 10.dp.toPx(),
-                        center = starCenter
-                    )
-                    // 4-point star
-                    val starPath = Path().apply {
-                        val rOuter = 6.dp.toPx()
-                        val rInner = 2.2.dp.toPx()
-                        for (i in 0 until 8) {
-                            val angle = i * PI / 4.0 - PI / 2.0
-                            val r = if (i % 2 == 0) rOuter else rInner
-                            val px = starCenter.x + (cos(angle) * r).toFloat()
-                            val py = starCenter.y + (sin(angle) * r).toFloat()
-                            if (i == 0) moveTo(px, py) else lineTo(px, py)
-                        }
-                        close()
-                    }
-                    drawPath(starPath, color = ChristmasGold)
-
-                    // Layered pine tree tiers
-                    val tierColors = listOf(
-                        Color(0xFF14B882),
-                        Color(0xFF0E9F6E),
-                        Color(0xFF097D56)
-                    )
-                    val tiers = listOf(
-                        Triple(h * 0.22f, h * 0.45f, 13.dp.toPx()),
-                        Triple(h * 0.37f, h * 0.65f, 19.dp.toPx()),
-                        Triple(h * 0.53f, h * 0.84f, 25.dp.toPx())
-                    )
-                    tiers.forEachIndexed { idx, (topY, botY, halfW) ->
-                        val p = Path().apply {
-                            moveTo(cx, topY)
-                            lineTo(cx + halfW, botY)
-                            lineTo(cx - halfW, botY)
-                            close()
-                        }
-                        drawPath(p, color = tierColors[idx])
-                    }
-
-                    // Trunk
-                    drawLine(
-                        color = Color(0xFF7C4D30),
-                        start = Offset(cx, h * 0.84f),
-                        end = Offset(cx, h * 0.94f),
-                        strokeWidth = 5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-
-                    // Twinkling ornaments on tree
-                    val ornaments = listOf(
-                        Offset(cx - 5.dp.toPx(), h * 0.41f) to ChristmasCrimson,
-                        Offset(cx + 6.dp.toPx(), h * 0.58f) to ChristmasGold,
-                        Offset(cx - 9.dp.toPx(), h * 0.62f) to ChristmasIce,
-                        Offset(cx + 9.dp.toPx(), h * 0.78f) to ChristmasCrimson,
-                        Offset(cx - 11.dp.toPx(), h * 0.79f) to ChristmasGold
-                    )
-                    ornaments.forEachIndexed { idx, (pos, col) ->
-                        val pAlpha = if (idx % 2 == 0) starPulse else (1.35f - starPulse).coerceIn(0.4f, 1f)
-                        drawCircle(
-                            color = col.copy(alpha = pAlpha),
-                            radius = 2.4.dp.toPx(),
-                            center = pos
-                        )
-                    }
-                }
+                HolidayFannedCover(
+                    resId = R.drawable.xmas_cover_1,
+                    contentDesc = "Acoustic Christmas Guitar",
+                    modifier = Modifier
+                        .offset(x = (-22).dp, y = (4f + breath).dp)
+                        .graphicsLayer { rotationZ = -11f }
+                )
+                HolidayFannedCover(
+                    resId = R.drawable.xmas_cover_2,
+                    contentDesc = "Winter Warmth Acoustic",
+                    modifier = Modifier
+                        .offset(x = 22.dp, y = (2f - breath).dp)
+                        .graphicsLayer { rotationZ = 10f }
+                )
+                HolidayFannedCover(
+                    resId = R.drawable.xmas_cover_3,
+                    contentDesc = "Cozy Fireplace Classics",
+                    modifier = Modifier
+                        .offset(x = 0.dp, y = (-2f + breath * 0.5f).dp)
+                        .graphicsLayer { rotationZ = -2f }
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun HolidayFannedCover(
+    resId: Int,
+    contentDesc: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(78.dp)
+            .shadow(14.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+    ) {
+        Image(
+            painter = painterResource(id = resId),
+            contentDescription = contentDesc,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

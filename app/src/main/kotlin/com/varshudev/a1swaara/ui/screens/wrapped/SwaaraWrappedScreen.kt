@@ -1,13 +1,14 @@
 package com.varshudev.a1swaara.ui.screens.wrapped
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -15,6 +16,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,10 +58,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -94,8 +105,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
-private const val TOTAL_WRAPPED_SLIDES = 7
+private const val TOTAL_WRAPPED_SLIDES = 8
 private const val SLIDE_DURATION_MS = 6500L
 
 @Composable
@@ -108,8 +122,6 @@ fun SwaaraWrappedScreen(
     val coroutineScope = rememberCoroutineScope()
     val binder = LocalPlayerServiceBinder.current
 
-    BackHandler(onBack = onDismiss)
-
     var requestedTimeframe by remember { mutableStateOf<WrappedTimeframe?>(null) }
     var summary by remember { mutableStateOf<SwaaraWrappedSummary?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -120,6 +132,7 @@ fun SwaaraWrappedScreen(
     var previewingSongId by remember { mutableStateOf<String?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var isSavingPlaylist by remember { mutableStateOf(false) }
+    val slideCaptureLayer = rememberGraphicsLayer()
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { TOTAL_WRAPPED_SLIDES })
     var slideProgress by remember { mutableFloatStateOf(0f) }
@@ -164,20 +177,18 @@ fun SwaaraWrappedScreen(
     }
 
     val currentPage = pagerState.currentPage
-    val isDarkHeaderInk = currentPage == 3 || (currentPage == 6 && posterEdition.isLightSurface)
+    val isDarkHeaderInk = currentPage == 3 || (currentPage == 7 && posterEdition.isLightSurface)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF0B0B11))
     ) {
-        // 1. Live Kinetic Canvas Backdrop per slide
-        SwaaraWrappedSlideBackground(
-            slideIndex = currentPage,
-            posterEdition = posterEdition
-        )
-
         if (isLoading || summary == null) {
+            SwaaraWrappedSlideBackground(
+                slideIndex = currentPage,
+                posterEdition = posterEdition
+            )
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = Color(0xFFD6FF38), strokeWidth = 3.dp)
@@ -193,8 +204,24 @@ fun SwaaraWrappedScreen(
         } else {
             val activeSummary = summary!!
 
-            // 2. Story Pager + Tap Left/Right/Hold Gesture Surface
+            // Record live animated background + slide layer (without top chrome overlay) for 1-tap Instagram Story export
             Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        slideCaptureLayer.record {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLayer(slideCaptureLayer)
+                    }
+            ) {
+                SwaaraWrappedSlideBackground(
+                    slideIndex = currentPage,
+                    posterEdition = posterEdition
+                )
+
+                // 2. Story Pager + Tap Left/Right/Hold Gesture Surface
+                Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(currentPage) {
@@ -231,7 +258,7 @@ fun SwaaraWrappedScreen(
                             .padding(top = 74.dp, bottom = 26.dp, start = 24.dp, end = 24.dp)
                     ) {
                         when (page) {
-                            0 -> SlideIntro(summary = activeSummary)
+                            0 -> SlideIntro(summary = activeSummary, isActive = currentPage == 0)
                             1 -> SlideMinutes(summary = activeSummary, isActive = currentPage == 1)
                             2 -> SlideTopArtist(summary = activeSummary, isActive = currentPage == 2)
                             3 -> SlideTopArtistsList(summary = activeSummary, isActive = currentPage == 3)
@@ -259,19 +286,39 @@ fun SwaaraWrappedScreen(
                                     }
                                 }
                             )
-                            5 -> SlideAudioAura(summary = activeSummary, isActive = currentPage == 5)
+                            5 -> SlideRoast(
+                                summary = activeSummary,
+                                isActive = currentPage == 5,
+                                onUserInteract = { isAutoPlaying = false }
+                            )
+                            6 -> SlideAudioAura(summary = activeSummary, isActive = currentPage == 6)
                             else -> SlideSharePoster(
                                 summary = activeSummary,
                                 edition = posterEdition,
                                 isExporting = isExporting,
                                 isSavingPlaylist = isSavingPlaylist,
                                 onSelectEdition = { posterEdition = it },
+                                onShareInstagram = {
+                                    if (!isExporting) {
+                                        isExporting = true
+                                        coroutineScope.launch {
+                                            try {
+                                                SwaaraStoryExporter.shareWrappedToInstagramStory(context, activeSummary, posterEdition)
+                                            } finally {
+                                                isExporting = false
+                                            }
+                                        }
+                                    }
+                                },
                                 onShareCard = {
                                     if (!isExporting) {
                                         isExporting = true
                                         coroutineScope.launch {
-                                            SwaaraStoryExporter.shareWrappedPoster(context, activeSummary, posterEdition)
-                                            isExporting = false
+                                            try {
+                                                SwaaraStoryExporter.shareWrappedPoster(context, activeSummary, posterEdition)
+                                            } finally {
+                                                isExporting = false
+                                            }
                                         }
                                     }
                                 },
@@ -279,8 +326,11 @@ fun SwaaraWrappedScreen(
                                     if (!isExporting) {
                                         isExporting = true
                                         coroutineScope.launch {
-                                            SwaaraStoryExporter.saveWrappedPosterToGallery(context, activeSummary, posterEdition)
-                                            isExporting = false
+                                            try {
+                                                SwaaraStoryExporter.saveWrappedPosterToGallery(context, activeSummary, posterEdition)
+                                            } finally {
+                                                isExporting = false
+                                            }
                                         }
                                     }
                                 },
@@ -298,6 +348,7 @@ fun SwaaraWrappedScreen(
                         }
                     }
                 }
+            }
             }
 
             // 3. Top Progress Bars & Controls Overlay
@@ -383,6 +434,51 @@ fun SwaaraWrappedScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(pillBg)
+                                .clickable(enabled = !isExporting) {
+                                    isAutoPlaying = false
+                                    isExporting = true
+                                    coroutineScope.launch {
+                                        try {
+                                            if (currentPage == TOTAL_WRAPPED_SLIDES - 1) {
+                                                SwaaraStoryExporter.shareWrappedToInstagramStory(
+                                                    context = context,
+                                                    summary = activeSummary,
+                                                    edition = posterEdition
+                                                )
+                                            } else {
+                                                val captured = slideCaptureLayer.toImageBitmap().asAndroidBitmap()
+                                                SwaaraStoryExporter.shareWrappedSlideToInstagram(
+                                                    context = context,
+                                                    capturedSlide = captured,
+                                                    summary = activeSummary,
+                                                    edition = posterEdition
+                                                )
+                                            }
+                                        } finally {
+                                            isExporting = false
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                InstagramGlyph(size = 13.dp, tint = pillText)
+                                Text(
+                                    text = if (isExporting) "Sharing…" else "IG Story",
+                                    color = pillText,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(pillBg)
                                 .clickable { isAutoPlaying = !isAutoPlaying }
                                 .padding(horizontal = 11.dp, vertical = 6.dp)
                         ) {
@@ -417,17 +513,46 @@ fun SwaaraWrappedScreen(
 }
 
 @Composable
-private fun SlideIntro(summary: SwaaraWrappedSummary) {
+private fun SlideIntro(summary: SwaaraWrappedSummary, isActive: Boolean) {
     val pulseTransition = rememberInfiniteTransition(label = "intro_cta")
     val ctaScale by pulseTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.05f,
+        targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1100, easing = FastOutSlowInEasing),
+            animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "cta_scale"
     )
+    val avatarOrbit by pulseTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(7000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "avatar_orbit"
+    )
+    val bobY by pulseTransition.animateFloat(
+        initialValue = -4f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "avatar_bob"
+    )
+
+    val revealScale = remember { Animatable(0.86f) }
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            revealScale.snapTo(0.86f)
+            revealScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -436,15 +561,33 @@ private fun SlideIntro(summary: SwaaraWrappedSummary) {
         Spacer(modifier = Modifier.height(12.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            WrappedAvatarThumbnail(
-                imageUrl = summary.listenerAvatarUrl,
-                fallbackInitial = summary.listenerName.firstOrNull()?.uppercase() ?: "S",
-                size = 66.dp,
-                cornerRadius = 18.dp,
-                borderColor = Color(0xFFD6FF38)
-            )
+            Box(
+                modifier = Modifier
+                    .offset(y = bobY.dp)
+                    .size(82.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(82.dp)
+                        .rotate(avatarOrbit)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.sweepGradient(
+                                listOf(Color(0xFFD6FF38), Color(0xFF8B35FF), Color(0xFFFF2DAA), Color(0xFFD6FF38))
+                            )
+                        )
+                )
+                WrappedAvatarThumbnail(
+                    imageUrl = summary.listenerAvatarUrl,
+                    fallbackInitial = summary.listenerName.firstOrNull()?.uppercase() ?: "S",
+                    size = 72.dp,
+                    cornerRadius = 19.dp,
+                    borderColor = Color(0xFF0B0B11)
+                )
+            }
 
-            Column {
+            Column(modifier = Modifier.scale(revealScale.value)) {
                 Text(
                     text = if (summary.isCommunityFallback) {
                         "Welcome to Swaara, ${summary.listenerName}"
@@ -475,15 +618,15 @@ private fun SlideIntro(summary: SwaaraWrappedSummary) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = if (summary.isCommunityFallback) {
-                        "Here is what everyone across A1 Swaara streamed together."
+                        "Receipts, global hits & how everyone on A1 Swaara streamed together."
                     } else {
-                        "is ready. Let's look back at the sound of your year."
+                        "Your top tracks, questionable loops & brutally honest Wrap roast are ready."
                     },
                     color = Color(0xFFE2E2F0),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 21.sp,
-                    modifier = Modifier.fillMaxWidth(0.84f)
+                    modifier = Modifier.fillMaxWidth(0.86f)
                 )
             }
         }
@@ -520,15 +663,29 @@ private fun SlideIntro(summary: SwaaraWrappedSummary) {
 @Composable
 private fun SlideMinutes(summary: SwaaraWrappedSummary, isActive: Boolean) {
     val countAnim = remember { Animatable(0f) }
+    val ringBurst = remember { Animatable(0f) }
     LaunchedEffect(isActive, summary.totalMinutes) {
         if (isActive) {
             countAnim.snapTo(0f)
+            ringBurst.snapTo(0f)
             countAnim.animateTo(
                 targetValue = summary.totalMinutes.toFloat(),
                 animationSpec = tween(durationMillis = 950, easing = FastOutSlowInEasing)
             )
+            ringBurst.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing)
+            )
         }
     }
+
+    val eqTransition = rememberInfiniteTransition(label = "mins_eq")
+    val eqPhase by eqTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "eq_phase"
+    )
 
     val formattedCount = NumberFormat.getIntegerInstance().format(countAnim.value.toLong())
 
@@ -538,65 +695,119 @@ private fun SlideMinutes(summary: SwaaraWrappedSummary, isActive: Boolean) {
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
-        Column {
-            Text(
-                text = if (summary.isCommunityFallback) {
-                    "Together, A1 Swaara streamed"
-                } else {
-                    "You pressed play. A lot."
-                },
-                color = Color(0xFFD6FF38),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = formattedCount,
-                color = Color.White,
-                fontSize = 62.sp,
-                lineHeight = 60.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-2).sp,
-                maxLines = 1
-            )
-            Text(
-                text = "minutes listened",
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-0.5).sp
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = if (summary.isCommunityFallback) {
-                    "${summary.totalHours} community hours across ${summary.uniqueSongsCount} trending tracks."
-                } else {
-                    "That's ${summary.totalHours} hours across ${summary.uniqueSongsCount} songs—with a ${summary.streakDays}-day streak."
-                },
-                color = Color(0xFFFFF6EB),
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 20.sp,
-                modifier = Modifier.fillMaxWidth(0.86f)
-            )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Shockwave ring that expands as the counter locks in
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(210.dp)
+            ) {
+                val p = ringBurst.value
+                if (p in 0.01f..0.99f) {
+                    val alpha = (1f - p) * 0.55f
+                    drawCircle(
+                        color = Color(0xFFD6FF38).copy(alpha = alpha),
+                        radius = size.minDimension * (0.28f + 0.55f * p),
+                        style = Stroke(width = (8.dp.toPx() * (1f - p)).coerceAtLeast(1.dp.toPx()))
+                    )
+                }
+            }
+
+            Column {
+                Text(
+                    text = if (summary.isCommunityFallback) {
+                        "Together, A1 Swaara streamed"
+                    } else {
+                        "You pressed play. A lot."
+                    },
+                    color = Color(0xFFD6FF38),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = formattedCount,
+                    color = Color.White,
+                    fontSize = 62.sp,
+                    lineHeight = 60.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-2).sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = "minutes listened",
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = if (summary.isCommunityFallback) {
+                        "${summary.totalHours} community hours across ${summary.uniqueSongsCount} trending tracks."
+                    } else {
+                        "That's ${summary.totalHours} hours across ${summary.uniqueSongsCount} songs—with a ${summary.streakDays}-day streak."
+                    },
+                    color = Color(0xFFFFF6EB),
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.fillMaxWidth(0.88f)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 12-Bar Live Kinetic Audio Equalizer Strip
+                Row(
+                    modifier = Modifier.height(26.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    for (bar in 0 until 12) {
+                        val hFrac = 0.25f + 0.75f * abs(sin(eqPhase + bar * 0.6f))
+                        Box(
+                            modifier = Modifier
+                                .width(6.dp)
+                                .fillMaxHeight(hFrac)
+                                .clip(CircleShape)
+                                .background(if (bar % 2 == 0) Color(0xFFD6FF38) else Color(0xFFFF4D79))
+                        )
+                    }
+                }
+            }
         }
 
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Color(0xFF111114))
-                .padding(horizontal = 16.dp, vertical = 9.dp)
-        ) {
-            Text(
-                text = if (summary.isCommunityFallback) {
-                    summary.peakHourLabel
-                } else {
-                    "Peak listening hour: ${summary.peakHourLabel}"
-                },
-                color = Color.White,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Black
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0x42000000))
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = summary.roastReport.funnyComparison,
+                    color = Color(0xFFD6FF38),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFF111114))
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = if (summary.isCommunityFallback) {
+                        summary.peakHourLabel
+                    } else {
+                        "Peak listening hour: ${summary.peakHourLabel}"
+                    },
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
         }
     }
 }
@@ -604,11 +815,23 @@ private fun SlideMinutes(summary: SwaaraWrappedSummary, isActive: Boolean) {
 @Composable
 private fun SlideTopArtist(summary: SwaaraWrappedSummary, isActive: Boolean) {
     val topArtist: WrappedArtistStat? = summary.topArtists.firstOrNull()
-    val scaleAnim = remember { Animatable(0.82f) }
+    val scaleAnim = remember { Animatable(0.76f) }
+    val vinylTransition = rememberInfiniteTransition(label = "artist_vinyl")
+    val vinylSpin by vinylTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+        label = "vinyl_spin"
+    )
+    val vinylPeek by animateDpAsState(
+        targetValue = if (isActive) 34.dp else 0.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "vinyl_peek"
+    )
 
     LaunchedEffect(isActive, topArtist?.name) {
         if (isActive) {
-            scaleAnim.snapTo(0.82f)
+            scaleAnim.snapTo(0.76f)
             scaleAnim.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
@@ -638,31 +861,48 @@ private fun SlideTopArtist(summary: SwaaraWrappedSummary, isActive: Boolean) {
             Box(
                 modifier = Modifier
                     .scale(scaleAnim.value)
-                    .size(210.dp),
+                    .size(width = 248.dp, height = 212.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (!topArtist?.thumbnailUrl.isNullOrBlank()) {
+                // Spinning Vinyl Disc peeking out behind cover
+                Canvas(
+                    modifier = Modifier
+                        .offset(x = vinylPeek)
+                        .size(180.dp)
+                        .rotate(vinylSpin)
+                ) {
+                    drawCircle(color = Color(0xFF141418))
+                    drawCircle(color = Color(0x33FFFFFF), radius = size.minDimension * 0.42f, style = Stroke(width = 1.5.dp.toPx()))
+                    drawCircle(color = Color(0x28FFFFFF), radius = size.minDimension * 0.31f, style = Stroke(width = 1.2.dp.toPx()))
+                    drawCircle(color = Color(0xFFFFE838), radius = size.minDimension * 0.14f)
+                    drawCircle(color = Color(0xFF141418), radius = size.minDimension * 0.045f)
+                }
+
+                if (topArtist != null && !topArtist.thumbnailUrl.isNullOrBlank()) {
                     AsyncImage(
-                        model = topArtist?.thumbnailUrl,
+                        model = topArtist.thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(210.dp)
+                            .offset(x = (-10).dp)
+                            .size(204.dp)
                             .clip(CircleShape)
                             .alpha(0.65f)
                             .blur(26.dp)
                     )
                 }
-                WrappedSquareArtwork(
-                    imageUrl = topArtist?.thumbnailUrl,
-                    fallbackLabel = topArtist?.name ?: "A1",
-                    size = 194.dp,
-                    cornerRadius = 32.dp,
-                    borderWidth = 4.dp,
-                    borderColor = Color(0xFFFFF5E8),
-                    bgColor = Color(0xFF1F122A),
-                    textColor = Color(0xFFFFE838)
-                )
+                Box(modifier = Modifier.offset(x = (-10).dp)) {
+                    WrappedSquareArtwork(
+                        imageUrl = topArtist?.thumbnailUrl,
+                        fallbackLabel = topArtist?.name ?: "A1",
+                        size = 188.dp,
+                        cornerRadius = 32.dp,
+                        borderWidth = 4.dp,
+                        borderColor = Color(0xFFFFF5E8),
+                        bgColor = Color(0xFF1F122A),
+                        textColor = Color(0xFFFFE838)
+                    )
+                }
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -712,6 +952,7 @@ private fun SlideTopArtistsList(summary: SwaaraWrappedSummary, isActive: Boolean
         Color(0xFF8B35FF)
     )
     val artists = summary.topArtists.take(5)
+    val maxMs = artists.firstOrNull()?.playTimeMs?.coerceAtLeast(1L) ?: 1L
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -738,65 +979,96 @@ private fun SlideTopArtistsList(summary: SwaaraWrappedSummary, isActive: Boolean
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 artists.forEachIndexed { idx, artist ->
                     var visible by remember(isActive, artist.name) { mutableStateOf(!isActive) }
+                    val barFill = remember(artist.name) { Animatable(0f) }
+                    val targetShare = (artist.playTimeMs.toFloat() / maxMs.toFloat()).coerceIn(0.18f, 1f)
+
                     LaunchedEffect(isActive, artist.name) {
                         if (isActive) {
                             visible = false
-                            delay(90L * idx)
+                            barFill.snapTo(0f)
+                            delay(85L * idx)
                             visible = true
+                            barFill.animateTo(
+                                targetValue = targetShare,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                            )
+                        } else {
+                            barFill.snapTo(targetShare)
                         }
                     }
 
                     AnimatedVisibility(
                         visible = visible,
-                        enter = fadeIn(tween(340)) + slideInHorizontally(tween(380)) { -60 }
+                        enter = fadeIn(tween(340)) + slideInHorizontally(
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                        ) { -90 }
                     ) {
                         val mins = (artist.playTimeMs / 60_000L).coerceAtLeast(1L)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        val barColor = dotPalette[idx % dotPalette.size]
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}",
+                                        color = Color(0xFF111114),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.width(26.dp)
+                                    )
+                                    WrappedSquareArtwork(
+                                        imageUrl = artist.thumbnailUrl,
+                                        fallbackLabel = artist.name,
+                                        size = 44.dp,
+                                        cornerRadius = 12.dp,
+                                        borderWidth = 0.dp,
+                                        borderColor = Color.Transparent,
+                                        bgColor = barColor,
+                                        textColor = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = artist.name,
+                                        color = Color(0xFF111114),
+                                        fontSize = 16.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "${idx + 1}",
-                                    color = Color(0xFF111114),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.width(26.dp)
-                                )
-                                WrappedSquareArtwork(
-                                    imageUrl = artist.thumbnailUrl,
-                                    fallbackLabel = artist.name,
-                                    size = 46.dp,
-                                    cornerRadius = 12.dp,
-                                    borderWidth = 0.dp,
-                                    borderColor = Color.Transparent,
-                                    bgColor = dotPalette[idx % dotPalette.size],
-                                    textColor = Color.White
-                                )
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Text(
-                                    text = artist.name,
-                                    color = Color(0xFF111114),
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "${mins}m",
+                                    color = Color(0xFF4B433A),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "${mins}m",
-                                color = Color(0xFF4B433A),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 26.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x18111114))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(barFill.value)
+                                        .clip(CircleShape)
+                                        .background(barColor)
+                                )
+                            }
                         }
                     }
                 }
@@ -821,6 +1093,13 @@ private fun SlideTopSongsList(
 ) {
     val songs = summary.topSongs.take(5)
     val topSong = songs.firstOrNull()
+    val heroScale = remember { Animatable(0.84f) }
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            heroScale.snapTo(0.84f)
+            heroScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -834,7 +1113,10 @@ private fun SlideTopSongsList(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.scale(heroScale.value),
+                        contentAlignment = Alignment.Center
+                    ) {
                         if (!topSong.thumbnailUrl.isNullOrBlank()) {
                             AsyncImage(
                                 model = topSong.thumbnailUrl,
@@ -996,25 +1278,298 @@ private fun SlideTopSongsList(
 }
 
 @Composable
+private fun SlideRoast(
+    summary: SwaaraWrappedSummary,
+    isActive: Boolean,
+    onUserInteract: () -> Unit
+) {
+    val roast = summary.roastReport
+    var altIndex by remember(roast.stampLabel, summary.timeframe) { mutableIntStateOf(0) }
+    val activeVerdict = roast.altRoasts.getOrElse(altIndex % roast.altRoasts.size.coerceAtLeast(1)) { roast.verdict }
+
+    val stampScale = remember { Animatable(2.2f) }
+    val stampAlpha = remember { Animatable(0f) }
+    val meterFill = remember { Animatable(0f) }
+    val shakeX = remember { Animatable(0f) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(isActive, roast.stampLabel) {
+        if (isActive) {
+            stampScale.snapTo(2.2f)
+            stampAlpha.snapTo(0f)
+            meterFill.snapTo(0f)
+            stampAlpha.animateTo(1f, tween(180))
+            stampScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium)
+            )
+            meterFill.animateTo(
+                targetValue = (roast.obsessionScorePct / 100f).coerceIn(0.15f, 1f),
+                animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing)
+            )
+        } else {
+            stampScale.snapTo(1f)
+            stampAlpha.snapTo(1f)
+            meterFill.snapTo((roast.obsessionScorePct / 100f).coerceIn(0.15f, 1f))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationX = shakeX.value },
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Header + SLAM Rubber Stamp
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "SWAARA REALITY CHECK",
+                    color = Color(0xFFFF4D79),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.8.sp
+                )
+
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = stampScale.value
+                            scaleY = stampScale.value
+                            alpha = stampAlpha.value
+                            rotationZ = -4.5f
+                        }
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFD6FF38))
+                        .border(2.dp, Color(0xFF111114), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = roast.stampLabel,
+                        color = Color(0xFF111114),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
+                }
+            }
+
+            Text(
+                text = roast.headline,
+                color = Color.White,
+                fontSize = 30.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-1).sp
+            )
+
+            Text(
+                text = activeVerdict,
+                color = Color(0xFFF3E8EE),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 19.sp
+            )
+        }
+
+        // Frosted Roast Receipt Card with Obsession Meter & Staggered Receipts
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xD916101B))
+                .border(1.dp, Color(0x48FF2D55), RoundedCornerShape(22.dp))
+        ) {
+            SwaaraWrappedSheenOverlay(modifier = Modifier.matchParentSize())
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Animated Obsession Meter
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "OBSESSION LEVEL",
+                            color = Color(0xFFCAC2D4),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.2.sp
+                        )
+                        Text(
+                            text = "${roast.obsessionScorePct}% UNHINGED",
+                            color = Color(0xFFD6FF38),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x28FFFFFF))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(meterFill.value)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFFD6FF38), Color(0xFFFF8C3B), Color(0xFFFF2D55))
+                                    )
+                                )
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Color(0x22FFFFFF))
+                )
+
+                roast.receipts.forEachIndexed { idx, item ->
+                    var shown by remember(isActive, item.badge) { mutableStateOf(!isActive) }
+                    LaunchedEffect(isActive, item.badge) {
+                        if (isActive) {
+                            shown = false
+                            delay(140L + 110L * idx)
+                            shown = true
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = shown,
+                        enter = fadeIn(tween(300)) + slideInHorizontally(
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy)
+                        ) { 70 }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(if (idx == 0) Color(0x38FF2D55) else Color(0x28D6FF38))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = item.badge,
+                                    color = if (idx == 0) Color(0xFFFF6B8B) else Color(0xFFD6FF38),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = item.roast,
+                                    color = Color(0xFFCBC4D6),
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Interactive Re-Roll Burn CTA
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "100% real local/cloud data",
+                color = Color(0xFF9F95AD),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFFFF2D55))
+                    .clickable {
+                        onUserInteract()
+                        altIndex++
+                        coroutineScope.launch {
+                            for (offset in listOf(-14f, 14f, -9f, 9f, -4f, 0f)) {
+                                shakeX.animateTo(offset, tween(38))
+                            }
+                        }
+                    }
+                    .padding(horizontal = 15.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Roast Harder ↻",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SlideAudioAura(summary: SwaaraWrappedSummary, isActive: Boolean) {
     val transition = rememberInfiniteTransition(label = "aura_orb")
     val spinDeg by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(12_000, easing = LinearEasing),
+            animation = tween(10_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "aura_spin"
     )
-    val floatY by transition.animateFloat(
-        initialValue = -6f,
-        targetValue = 6f,
+    val counterSpinDeg by transition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
+            animation = tween(15_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "aura_counter_spin"
+    )
+    val floatY by transition.animateFloat(
+        initialValue = -7f,
+        targetValue = 7f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "aura_float"
+    )
+    val revealScale by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0.88f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "aura_reveal"
     )
 
     Column(
@@ -1025,6 +1580,7 @@ private fun SlideAudioAura(summary: SwaaraWrappedSummary, isActive: Boolean) {
         Spacer(modifier = Modifier.height(6.dp))
 
         Column(
+            modifier = Modifier.scale(revealScale),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
@@ -1039,12 +1595,23 @@ private fun SlideAudioAura(summary: SwaaraWrappedSummary, isActive: Boolean) {
             Box(
                 modifier = Modifier
                     .offset(y = floatY.dp)
-                    .size(210.dp),
+                    .size(224.dp),
                 contentAlignment = Alignment.Center
             ) {
+                // Orbiting Aura Satellites
+                Canvas(modifier = Modifier.size(224.dp).rotate(counterSpinDeg)) {
+                    val r = size.minDimension * 0.47f
+                    drawCircle(
+                        color = Color(0x33FFFFFF),
+                        radius = r,
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                    drawCircle(color = Color(0xFFD6FF38), radius = 5.dp.toPx(), center = Offset(center.x + r, center.y))
+                    drawCircle(color = Color(0xFFFF2DAA), radius = 4.dp.toPx(), center = Offset(center.x - r, center.y))
+                }
                 Box(
                     modifier = Modifier
-                        .size(210.dp)
+                        .size(204.dp)
                         .rotate(spinDeg)
                         .clip(CircleShape)
                         .blur(20.dp)
@@ -1062,7 +1629,7 @@ private fun SlideAudioAura(summary: SwaaraWrappedSummary, isActive: Boolean) {
                 )
                 Box(
                     modifier = Modifier
-                        .size(164.dp)
+                        .size(160.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
@@ -1116,6 +1683,7 @@ private fun SlideSharePoster(
     isExporting: Boolean,
     isSavingPlaylist: Boolean,
     onSelectEdition: (WrappedPosterEdition) -> Unit,
+    onShareInstagram: () -> Unit,
     onShareCard: () -> Unit,
     onSaveCard: () -> Unit,
     onSaveTopPlaylist: () -> Unit
@@ -1137,6 +1705,7 @@ private fun SlideSharePoster(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .clip(RoundedCornerShape(26.dp))
                 .background(if (edition.isLightSurface) Color(0x55FFFFFF) else Color(0x18FFFFFF))
                 .border(1.dp, subTextColor.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
@@ -1324,6 +1893,38 @@ private fun SlideSharePoster(
                 }
             }
 
+            // Primary Instagram Story CTA
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFFF58529),
+                                Color(0xFFDD2A7B),
+                                Color(0xFF8134AF)
+                            )
+                        )
+                    )
+                    .clickable(enabled = !isExporting, onClick = onShareInstagram),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    InstagramGlyph(size = 17.dp, tint = Color.White)
+                    Text(
+                        text = if (isExporting) "Preparing Story…" else "Share to Instagram Story",
+                        color = Color.White,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1331,32 +1932,32 @@ private fun SlideSharePoster(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp)
+                        .height(40.dp)
                         .clip(CircleShape)
                         .background(chipBg)
-                        .clickable(enabled = !isExporting, onClick = onShareCard),
+                        .clickable(enabled = !isExporting, onClick = onSaveCard),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isExporting) "Rendering…" else "Share Card",
+                        text = "Save Image",
                         color = chipText,
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black
                     )
                 }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp)
+                        .height(40.dp)
                         .clip(CircleShape)
                         .background(if (edition.isLightSurface) Color(0x38FFFFFF) else Color(0x33FFFFFF))
-                        .clickable(enabled = !isExporting, onClick = onSaveCard),
+                        .clickable(enabled = !isExporting, onClick = onShareCard),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Save Image",
+                        text = "More Apps",
                         color = textColor,
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black
                     )
                 }
@@ -1374,6 +1975,34 @@ private fun SlideSharePoster(
                     .padding(vertical = 4.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun InstagramGlyph(size: Dp, tint: Color) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val strokeW = w * 0.12f
+        val inset = strokeW * 0.6f
+        val rectSize = w - inset * 2f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(inset, inset),
+            size = Size(rectSize, rectSize),
+            cornerRadius = CornerRadius(w * 0.28f, w * 0.28f),
+            style = Stroke(width = strokeW)
+        )
+        drawCircle(
+            color = tint,
+            radius = w * 0.21f,
+            center = Offset(w * 0.5f, w * 0.5f),
+            style = Stroke(width = strokeW)
+        )
+        drawCircle(
+            color = tint,
+            radius = w * 0.065f,
+            center = Offset(w * 0.74f, w * 0.26f)
+        )
     }
 }
 

@@ -28,6 +28,7 @@ object DataPreferences : GlobalPreferencesHolder() {
     var otaWifiOnly by boolean(true)
     var otaBetaUnlocked by boolean(false)
     var otaBetaChannel by boolean(false)
+    var localOtaServerUrl by string("")
     var shouldCacheQuickPicks by boolean(true)
     var cachedQuickPicks by json(YoutubeMusicInnertube.RelatedPage())
     var autoSyncPlaylists by boolean(true)
