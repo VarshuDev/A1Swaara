@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import com.varshudev.a1swaara.Database
 import com.varshudev.a1swaara.LocalAppContainer
+import com.varshudev.a1swaara.LocalPlayerAwareWindowInsets
 import com.varshudev.a1swaara.LocalPlayerServiceBinder
 import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.models.Album
@@ -348,12 +350,14 @@ fun SwaaraLibraryScreen(
         }
     }
 
+    val bottomAwarePadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFF07070B))
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 130.dp)
+            .padding(bottom = bottomAwarePadding + 20.dp)
     ) {
         // Header Bar
         Row(
@@ -363,20 +367,25 @@ fun SwaaraLibraryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Your Library",
                     color = SwaaraPrimaryText,
                     fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "${allSongs.size} tracks • ${userPlaylists.size} playlists • ${savedAlbums.size} albums",
                     color = SwaaraSecondaryText,
-                    fontSize = 12.5.sp
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(12.dp))
 
             // Action Buttons: Offline Mode + Cloud Sync + Create Playlist
             Row(

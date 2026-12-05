@@ -28,6 +28,7 @@ object DataPreferences : GlobalPreferencesHolder() {
     var otaWifiOnly by boolean(true)
     var otaBetaUnlocked by boolean(false)
     var otaBetaChannel by boolean(false)
+    var localOtaServerUrl by string("")
     var shouldCacheQuickPicks by boolean(true)
     var cachedQuickPicks by json(YoutubeMusicInnertube.RelatedPage())
     var autoSyncPlaylists by boolean(true)
@@ -36,6 +37,8 @@ object DataPreferences : GlobalPreferencesHolder() {
     var autoDatabaseBackupTreeUri by string("")
     var autoDatabaseBackupDocumentUri by string("")
     var autoDatabaseBackupLastSha256 by string("")
+    var wrappedHomeBannerFirstSeenMs by long(0L)
+    var wrappedCompletedYear by int(0)
     var downloadedSongIds by stringSet(emptySet())
 
     fun addDownloadedSongId(id: String) {

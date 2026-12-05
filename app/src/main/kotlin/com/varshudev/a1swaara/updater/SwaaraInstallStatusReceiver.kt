@@ -68,6 +68,7 @@ class SwaaraInstallStatusReceiver : BroadcastReceiver() {
 
                 if (confirmationIntent != null) {
                     confirmationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    SwaaraPackageInstaller.setPendingConfirmIntent(confirmationIntent)
 
                     val pendingIntent = PendingIntent.getActivity(
                         context,

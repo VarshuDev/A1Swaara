@@ -97,6 +97,7 @@ import com.varshudev.a1swaara.utils.intent
 import com.varshudev.a1swaara.utils.mediaItems
 import com.varshudev.a1swaara.utils.PlaybackRetryManager
 import com.varshudev.a1swaara.utils.RequestGeneration
+import com.varshudev.a1swaara.utils.playTrack
 import com.varshudev.a1swaara.utils.progress
 import com.varshudev.a1swaara.utils.safeUnregisterReceiver
 import com.varshudev.a1swaara.utils.removeSongFromQueue
@@ -572,6 +573,84 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
 
         com.varshudev.a1swaara.player.SwaaraCrossfadeEngine.startCrossfadeMonitor(coroutineScope, player)
+        startJamPlaybackCoordinator()
+    }
+
+    private fun startJamPlaybackCoordinator() {
+        // Host periodic sync + auto-advance when current track ends
+        coroutineScope.launch {
+            while (isActive) {
+                val room = com.varshudev.a1swaara.cloud.SwaaraJamEngine.currentRoom.value
+                if (room != null && room.isHost) {
+                    val snapshot = kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        val item = player.currentMediaItem
+                        val ended = player.playbackState == Player.STATE_ENDED
+                        if (ended) {
+                            com.varshudev.a1swaara.cloud.SwaaraJamEngine.advanceToNextQueueItem(this@PlayerService)
+                            null
+                        } else if (item != null && player.isPlaying) {
+                            listOf(
+                                item.mediaId,
+                                item.mediaMetadata.title?.toString() ?: "",
+                                item.mediaMetadata.artist?.toString() ?: "",
+                                item.mediaMetadata.artworkUri?.toString(),
+                                true,
+                                player.currentPosition
+                            )
+                        } else null
+                    }
+                    if (snapshot != null) {
+                        com.varshudev.a1swaara.cloud.SwaaraJamEngine.updatePlayback(
+                            songId = snapshot[0] as String,
+                            title = snapshot[1] as String,
+                            artist = snapshot[2] as String,
+                            artworkUrl = snapshot[3] as String?,
+                            isPlaying = snapshot[4] as Boolean,
+                            positionMs = snapshot[5] as Long
+                        )
+                    }
+                }
+                delay(2500)
+            }
+        }
+
+        // Listener lockstep sync across the whole app (Home, MiniPlayer, NowPlaying, LiveJam)
+        coroutineScope.launch(Dispatchers.Main) {
+            var lastDispatchedSongId: String? = null
+            com.varshudev.a1swaara.cloud.SwaaraJamEngine.currentRoom.collectLatest { room ->
+                if (room == null || room.isHost || room.currentSongId.isBlank()) {
+                    lastDispatchedSongId = null
+                    return@collectLatest
+                }
+                val curId = player.currentMediaItem?.mediaId
+                if (curId != room.currentSongId) {
+                    if (lastDispatchedSongId != room.currentSongId) {
+                        lastDispatchedSongId = room.currentSongId
+                        binder.playTrack(
+                            videoId = room.currentSongId,
+                            title = room.currentTitle,
+                            artist = room.currentArtist,
+                            thumbnailUrl = room.currentArtworkUrl
+                        )
+                        binder.stopRadio()
+                    }
+                    return@collectLatest
+                }
+                lastDispatchedSongId = room.currentSongId
+                if (player.playbackState == Player.STATE_READY) {
+                    val elapsed = if (room.isPlaying) (System.currentTimeMillis() - room.playbackUpdatedAt).coerceAtLeast(0L) else 0L
+                    val targetPos = room.playbackPositionMs + elapsed
+                    if (kotlin.math.abs(player.currentPosition - targetPos) > 2500L) {
+                        player.seekTo(targetPos)
+                    }
+                }
+                if (room.isPlaying && !player.shouldBePlaying) {
+                    player.play()
+                } else if (!room.isPlaying && player.shouldBePlaying) {
+                    player.pause()
+                }
+            }
+        }
     }
 
     private fun updateRepeatMode() {

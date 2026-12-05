@@ -215,80 +215,57 @@ fun SwaaraJamHubScreen(
                 }
             }
 
-            // 3. Google Sign-In Gate or Quick Actions
+            // 3. Quick Actions (Always accessible; Google Sign-In optional for profile display)
             val isSignedIn = SwaaraCloudAuth.getInstance(context).isSignedIn
             if (!isSignedIn) {
                 item {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(SwaaraColors.DeepSurface)
-                            .padding(20.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "Sign in to join Live Jam",
-                                color = SwaaraColors.PrimaryText,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text(
-                                text = "Collaborate in real time, queue tracks together, and listen with friends.",
-                                color = SwaaraColors.SecondaryText,
-                                fontSize = 13.sp,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 18.sp
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(46.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White)
-                                    .clickable {
-                                        coroutineScope.launch {
-                                            val res = SwaaraGoogleAuthManager.launchGoogleSignIn(context)
-                                            if (res.isSuccess) {
-                                                refreshRooms()
-                                            }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.person),
-                                        contentDescription = null,
-                                        tint = Color.Black,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Continue with Google",
-                                        color = Color.Black,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                            .clickable {
+                                coroutineScope.launch {
+                                    val res = SwaaraGoogleAuthManager.launchGoogleSignIn(context)
+                                    if (res.isSuccess) {
+                                        refreshRooms()
+                                    }
                                 }
                             }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Joining as ${SwaaraCloudAuth.getInstance(context).displayName}",
+                                    color = SwaaraColors.PrimaryText,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Tap to sign in with Google for your profile name",
+                                    color = SwaaraColors.SecondaryText,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Text(
+                                text = "Sign In",
+                                color = SwaaraColors.Cyan,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
-            } else {
-                item {
-                    Spacer(modifier = Modifier.height(10.dp))
+            }
+            item {
+                Spacer(modifier = Modifier.height(10.dp))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -401,7 +378,6 @@ fun SwaaraJamHubScreen(
                             }
                         }
                     }
-                }
             }
 
             // 4. Public Live Sessions List

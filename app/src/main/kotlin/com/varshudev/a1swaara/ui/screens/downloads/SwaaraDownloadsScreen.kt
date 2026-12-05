@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.a1swaara.core.ui.Dimensions
 import app.a1swaara.core.ui.utils.roundedShape
 import com.varshudev.a1swaara.Database
+import com.varshudev.a1swaara.LocalPlayerAwareWindowInsets
 import com.varshudev.a1swaara.LocalPlayerServiceBinder
 import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.models.Song
@@ -126,12 +127,13 @@ fun SwaaraDownloadsScreen(
         }
     }
 
+    val bottomAwarePadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(SwaaraObsidian)
-            .statusBarsPadding()
-            .padding(bottom = 120.dp)
+            .padding(bottom = bottomAwarePadding)
     ) {
         // Mandatory Update Warning Banner if online streaming is locked
         if (isUpdateAvailable && isMandatoryLockActive) {
@@ -211,10 +213,10 @@ fun SwaaraDownloadsScreen(
                 )
             }
 
-            // Search Toggle Button (clean ghost icon)
+            // Search Toggle Button (clean ghost icon matching Home header)
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .clickable { isSearchActive = !isSearchActive },
                 contentAlignment = Alignment.Center

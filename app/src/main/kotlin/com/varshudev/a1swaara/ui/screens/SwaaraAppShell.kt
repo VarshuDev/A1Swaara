@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -69,6 +70,7 @@ import app.a1swaara.compose.routing.RouteHandler
 import app.a1swaara.core.ui.utils.songBundle
 import com.varshudev.a1swaara.LocalPlayerAwareWindowInsets
 import com.varshudev.a1swaara.LocalPlayerServiceBinder
+import com.varshudev.a1swaara.preferences.DataPreferences
 import com.varshudev.a1swaara.bugreport.SwaaraBugReportSheet
 import com.varshudev.a1swaara.bugreport.SwaaraCrashRecovery
 import com.varshudev.a1swaara.ui.components.SwaaraBorderSubtle
@@ -140,10 +142,30 @@ fun SwaaraAppShell() {
     CompositionLocalProvider(LocalOpenNowPlaying provides openNowPlaying) {
         ProvideRootRouter {
             val rootRouter = LocalRouteHandler.current
-            val hasActiveRoute = rootRouter?.current?.child != null
+            val activeChildRoute = rootRouter?.activeChild ?: rootRouter?.current?.child
+            val hasActiveRoute = activeChildRoute != null
+            val isFullScreenWrapped = activeChildRoute == wrappedRoute
+            val isFullScreenWrappedState by rememberUpdatedState(isFullScreenWrapped)
 
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
             val tabHistory = remember { mutableStateListOf(0) }
+            var autoLaunchedWrapThisSession by rememberSaveable { mutableStateOf(false) }
+
+            // Auto-show Swaara Wrap on app open until the user reaches the end of the full Wrap.
+            LaunchedEffect(isMandatoryLockActive, isUpdateAvailable) {
+                val currentWrapYear = 2026
+                if (
+                    !autoLaunchedWrapThisSession &&
+                    DataPreferences.wrappedCompletedYear < currentWrapYear &&
+                    !(isMandatoryLockActive && isUpdateAvailable)
+                ) {
+                    autoLaunchedWrapThisSession = true
+                    delay(450L)
+                    if (!hasActiveRoute && !isNowPlayingOpen) {
+                        wrappedRoute.global(null)
+                    }
+                }
+            }
 
             // When update lock is active, force redirect to Downloads screen (tab 3)
             LaunchedEffect(isMandatoryLockActive, isUpdateAvailable) {
@@ -174,7 +196,11 @@ fun SwaaraAppShell() {
                 val listener = object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         currentMediaItem = mediaItem
-                        if (mediaItem != null && mediaItem.mediaMetadata.extras?.songBundle?.isFromPersistentQueue != true) {
+                        if (
+                            mediaItem != null &&
+                            mediaItem.mediaMetadata.extras?.songBundle?.isFromPersistentQueue != true &&
+                            !isFullScreenWrappedState
+                        ) {
                             isNowPlayingOpen = true
                         }
                     }
@@ -235,6 +261,11 @@ fun SwaaraAppShell() {
             }
 
             var bottomChromeHeightPx by remember { mutableIntStateOf(0) }
+            LaunchedEffect(isFullScreenWrapped) {
+                if (isFullScreenWrapped) {
+                    bottomChromeHeightPx = 0
+                }
+            }
             val density = LocalDensity.current
             val baseInsets = LocalPlayerAwareWindowInsets.current
             val shellAwareInsets = remember(baseInsets, bottomChromeHeightPx, density) {
@@ -351,7 +382,7 @@ fun SwaaraAppShell() {
 
                 // Non-blocking Crash Recovery Banner when previous session ended unexpectedly
                 AnimatedVisibility(
-                    visible = pendingCrashSummary != null && !isNowPlayingOpen,
+                    visible = pendingCrashSummary != null && !isNowPlayingOpen && !isFullScreenWrapped,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
@@ -416,7 +447,8 @@ fun SwaaraAppShell() {
                     }
                 }
 
-                // Floating Mini-Player & Bottom Navigation Bar (persists on tabs & detail screens)
+                // Floating Mini-Player & Bottom Navigation Bar (hidden during immersive full-screen Swaara Wrap)
+                if (!isFullScreenWrapped) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -471,6 +503,7 @@ fun SwaaraAppShell() {
                             }
                         }
                     )
+                }
                 }
 
                 // Interactive Spring-Driven Now Playing Sheet

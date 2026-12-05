@@ -77,6 +77,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val SwaaraDeepSurface = Color(0xFF111119)
 private val SwaaraElevatedSurface = Color(0xFF191924)
@@ -146,21 +147,40 @@ object SwaaraUpdateManager {
     private val _isMandatoryLockActive = MutableStateFlow(false)
     val isMandatoryLockActive = _isMandatoryLockActive.asStateFlow()
 
-    fun setMandatoryLock(active: Boolean) {
-        _isMandatoryLockActive.value = active
+    private val autoDownloadInFlight = AtomicBoolean(false)
+
+    private fun resolveManifestUrl(rawServerUrl: String): String {
+        val trimmed = rawServerUrl.trim().trimEnd('/')
+        if (trimmed.isBlank()) return ""
+        val withScheme = if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            trimmed
+        } else {
+            "http://$trimmed"
+        }
+        return if (withScheme.endsWith(".json", ignoreCase = true)) {
+            withScheme
+        } else {
+            "$withScheme/version.json"
+        }
     }
 
-    fun resetDownloadState() {
-        _downloadState.value = UpdateDownloadState.Idle
+    private fun resolveRelativeAssetUrl(manifestBaseUrl: String, assetUrl: String): String {
+        val clean = assetUrl.trim()
+        if (clean.isBlank() || clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true)) {
+            return clean
+        }
+        val baseDir = manifestBaseUrl.substringBefore("?").substringBeforeLast("/")
+        return "$baseDir/${clean.removePrefix("/")}"
     }
 
-    private fun parsePatchesJson(jsonArray: JSONArray?): List<SwaaraDeltaPatchInfo> {
+    private fun parsePatchesJson(jsonArray: JSONArray?, manifestUrl: String = ""): List<SwaaraDeltaPatchInfo> {
         if (jsonArray == null) return emptyList()
         val list = mutableListOf<SwaaraDeltaPatchInfo>()
         for (i in 0 until jsonArray.length()) {
             val obj = jsonArray.optJSONObject(i) ?: continue
             val fromCode = obj.optInt("fromVersionCode", 0)
-            val patchUrl = obj.optString("patchUrl", "")
+            val rawPatchUrl = obj.optString("patchUrl", "")
+            val patchUrl = if (manifestUrl.isNotBlank()) resolveRelativeAssetUrl(manifestUrl, rawPatchUrl) else rawPatchUrl
             if (fromCode > 0 && patchUrl.isNotBlank()) {
                 list += SwaaraDeltaPatchInfo(
                     fromVersionCode = fromCode,
@@ -173,6 +193,56 @@ object SwaaraUpdateManager {
             }
         }
         return list
+    }
+
+    private fun fetchManifestUpdateInfo(
+        manifestUrl: String,
+        currentVersion: String,
+        currentVersionCode: Int,
+        timeoutMs: Int = 5000,
+        userAgent: String = "A1Swaara-Android"
+    ): SwaaraUpdateInfo? {
+        val sep = if ('?' in manifestUrl) "&" else "?"
+        val url = URL("${manifestUrl}${sep}t=${System.currentTimeMillis()}")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", userAgent)
+            setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+            setRequestProperty("Pragma", "no-cache")
+        }
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+        val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
+        val json = JSONObject(jsonText)
+        val rawVersion = json.optString("version", "").trim().removePrefix("v")
+        if (rawVersion.isBlank()) return null
+
+        val remoteVersionCode = json.optInt("versionCode", 1)
+        val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
+        val isNewer = if (isSameVersion && (remoteVersionCode <= 0 || remoteVersionCode == currentVersionCode)) {
+            false
+        } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
+            remoteVersionCode > currentVersionCode
+        } else {
+            isRemoteVersionNewer(currentVersion, rawVersion)
+        }
+        if (!isNewer) return null
+
+        val rawDl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL)
+        return SwaaraUpdateInfo(
+            version = rawVersion,
+            versionCode = if (remoteVersionCode > 0) remoteVersionCode else currentVersionCode + 1,
+            title = json.optString("title", "A1 Swaara v$rawVersion"),
+            changelog = json.optString("changelog", ""),
+            downloadUrl = resolveRelativeAssetUrl(manifestUrl, rawDl),
+            githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
+            forceUpdate = json.optBoolean("forceUpdate", false),
+            sha256 = json.optString("sha256", ""),
+            sizeBytes = json.optLong("sizeBytes", 0L),
+            sizeLabel = json.optString("sizeLabel", ""),
+            patches = parsePatchesJson(json.optJSONArray("patches"), manifestUrl)
+        )
     }
 
     /**
@@ -195,8 +265,28 @@ object SwaaraUpdateManager {
         val currentVersionCode = BuildConfig.VERSION_CODE
         var detectedUpdate: SwaaraUpdateInfo? = null
         val isBetaChannel = com.varshudev.a1swaara.preferences.DataPreferences.otaBetaChannel
+        val localServerRaw = com.varshudev.a1swaara.preferences.DataPreferences.localOtaServerUrl
+        val localManifestUrl = resolveManifestUrl(localServerRaw)
 
-        if (isBetaChannel) {
+        // 0. Tier 0: Local / Custom Dev Patch Server (LAN HTTP or USB adb-reverse tunnel)
+        if (localManifestUrl.isNotBlank()) {
+            try {
+                detectedUpdate = fetchManifestUpdateInfo(
+                    manifestUrl = localManifestUrl,
+                    currentVersion = currentVersion,
+                    currentVersionCode = currentVersionCode,
+                    timeoutMs = 2500,
+                    userAgent = "A1Swaara-LocalOTA"
+                )
+                if (detectedUpdate != null) {
+                    Log.i(TAG, "Tier 0 (Local Server $localManifestUrl) update discovered: v${detectedUpdate.version} (code ${detectedUpdate.versionCode})")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Tier 0 local OTA server ($localManifestUrl) unreachable, falling back: ${e.message}")
+            }
+        }
+
+        if (detectedUpdate == null && isBetaChannel) {
             try {
                 val url = URL("$BETA_VERSION_JSON_URL?t=${System.currentTimeMillis()}")
                 val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -245,7 +335,9 @@ object SwaaraUpdateManager {
             } catch (e: Exception) {
                 Log.w(TAG, "Beta channel update check failed: ${e.message}")
             }
-        } else {
+            // Still fall back to Firestore/GitHub even if Beta is on but Beta raw JSON wasn't checked/newer
+        }
+        if (detectedUpdate == null) {
         // 1. Tier 1: Check Firebase Firestore app_config/update (Sovereign primary OTA)
         try {
             val firestoreData = SwaaraCloudConfig.getDocument("app_config/update")
@@ -465,15 +557,71 @@ object SwaaraUpdateManager {
         }
     }
 
+    fun setMandatoryLock(active: Boolean) {
+        _isMandatoryLockActive.value = active
+    }
+
+    fun resetDownloadState() {
+        _downloadState.value = UpdateDownloadState.Idle
+    }
+
     /**
-     * Track A (Fast Delta): Downloads only the compact binary delta patch (~1 MB),
-     * reconstructs the new APK from the currently installed base.apk via SwaaraDeltaPatcher,
-     * verifies SHA-256, and stages installation via modern PackageInstaller session.
+     * Automatically downloads a matching Track A delta patch (or falls back to full APK),
+     * verifies SHA-256 integrity, and commits a PackageInstaller session.
      */
+    suspend fun autoDownloadAndStage(
+        context: Context,
+        update: SwaaraUpdateInfo,
+        isSilentSession: Boolean = true
+    ): Boolean = withContext(Dispatchers.IO) {
+        val currentState = _downloadState.value
+        if (currentState is UpdateDownloadState.ReadyToInstall && currentState.apkFile.exists()) {
+            return@withContext true
+        }
+        if (!autoDownloadInFlight.compareAndSet(false, true)) {
+            return@withContext false
+        }
+        try {
+            val matchingPatch = update.patches.firstOrNull { it.fromVersionCode == BuildConfig.VERSION_CODE }
+            if (matchingPatch != null) {
+                downloadAndApplyDeltaUpdateInternal(
+                    context = context,
+                    update = update,
+                    patch = matchingPatch,
+                    isSilentSession = isSilentSession,
+                    fallbackToFullApkOnFailure = true
+                )
+            } else {
+                downloadAndInstallUpdateInternal(
+                    context = context,
+                    update = update,
+                    isSilentSession = isSilentSession
+                )
+            }
+            _downloadState.value is UpdateDownloadState.ReadyToInstall
+        } finally {
+            autoDownloadInFlight.set(false)
+        }
+    }
+
     suspend fun downloadAndApplyDeltaUpdate(
         context: Context,
         update: SwaaraUpdateInfo,
         patch: SwaaraDeltaPatchInfo
+    ) = downloadAndApplyDeltaUpdateInternal(
+        context = context,
+        update = update,
+        patch = patch,
+        isSilentSession = false,
+        fallbackToFullApkOnFailure = true
+    )
+
+    private suspend fun downloadAndApplyDeltaUpdateInternal(
+        context: Context,
+        update: SwaaraUpdateInfo,
+        patch: SwaaraDeltaPatchInfo,
+        isSilentSession: Boolean,
+        fallbackToFullApkOnFailure: Boolean
     ) = withContext(Dispatchers.IO) {
         try {
             _downloadState.value = UpdateDownloadState.Downloading(0, 0, patch.patchSizeBytes, isDelta = true)
@@ -542,14 +690,18 @@ object SwaaraUpdateManager {
             _downloadState.value = UpdateDownloadState.ReadyToInstall(reconstructedApk)
 
             withContext(Dispatchers.Main) {
-                val sessionRes = SwaaraPackageInstaller.installViaSession(context, reconstructedApk, isSilent = false)
-                if (sessionRes.isFailure) {
+                val sessionRes = SwaaraPackageInstaller.installViaSession(context, reconstructedApk, isSilent = isSilentSession)
+                if (sessionRes.isFailure && !isSilentSession) {
                     installApk(context, reconstructedApk)
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Delta update failed, falling back to full APK", e)
-            _downloadState.value = UpdateDownloadState.Error("Delta failed: ${e.message}. You can download the full APK.")
+            Log.e(TAG, "Delta update failed (fallback=$fallbackToFullApkOnFailure)", e)
+            if (fallbackToFullApkOnFailure && update.downloadUrl.isNotBlank()) {
+                downloadAndInstallUpdateInternal(context, update, isSilentSession = isSilentSession)
+            } else {
+                _downloadState.value = UpdateDownloadState.Error("Delta failed: ${e.message}. You can download the full APK.")
+            }
         }
     }
 
@@ -557,14 +709,21 @@ object SwaaraUpdateManager {
      * Downloads the APK directly inside the app using OkHttp with streaming progress,
      * saving it to app-specific storage and prompting the Android package installer.
      */
-    suspend fun downloadAndInstallUpdate(context: Context, update: SwaaraUpdateInfo) = withContext(Dispatchers.IO) {
+    suspend fun downloadAndInstallUpdate(context: Context, update: SwaaraUpdateInfo) =
+        downloadAndInstallUpdateInternal(context, update, isSilentSession = false)
+
+    private suspend fun downloadAndInstallUpdateInternal(
+        context: Context,
+        update: SwaaraUpdateInfo,
+        isSilentSession: Boolean
+    ) = withContext(Dispatchers.IO) {
         val targetUrl = update.downloadUrl.takeIf { it.isNotBlank() }
             ?: DEFAULT_DOWNLOAD_URL
 
         try {
-            _downloadState.value = UpdateDownloadState.Downloading(0, 0, 0)
+            _downloadState.value = UpdateDownloadState.Downloading(0, 0, update.sizeBytes)
 
-            val updateDir = File(context.getExternalFilesDir(null), "updates").apply { mkdirs() }
+            val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val apkFile = File(updateDir, "A1_Swaara_v${update.version}.apk")
             if (apkFile.exists()) {
                 apkFile.delete()
@@ -587,7 +746,7 @@ object SwaaraUpdateManager {
                     throw IOException("HTTP error ${response.code}: ${response.message}")
                 }
                 val body = response.body
-                val totalLength = body.contentLength()
+                val totalLength = if (body.contentLength() > 0) body.contentLength() else update.sizeBytes
 
                 body.byteStream().use { inputStream ->
                     FileOutputStream(apkFile).use { outputStream ->
@@ -610,10 +769,19 @@ object SwaaraUpdateManager {
                 }
             }
 
+            val expectedSha = update.sha256.trim()
+            if (expectedSha.isNotBlank()) {
+                val actualSha = SwaaraDeltaPatcher.calculateSha256(apkFile)
+                if (!actualSha.equals(expectedSha, ignoreCase = true)) {
+                    apkFile.delete()
+                    throw IOException("SHA-256 mismatch for downloaded APK")
+                }
+            }
+
             _downloadState.value = UpdateDownloadState.ReadyToInstall(apkFile)
             withContext(Dispatchers.Main) {
-                val sessionRes = SwaaraPackageInstaller.installViaSession(context, apkFile, isSilent = false)
-                if (sessionRes.isFailure) {
+                val sessionRes = SwaaraPackageInstaller.installViaSession(context, apkFile, isSilent = isSilentSession)
+                if (sessionRes.isFailure && !isSilentSession) {
                     installApk(context, apkFile)
                 }
             }

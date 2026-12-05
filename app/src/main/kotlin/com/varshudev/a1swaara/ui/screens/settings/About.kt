@@ -42,6 +42,7 @@ import com.varshudev.a1swaara.service.ServiceNotifications
 import com.varshudev.a1swaara.ui.components.themed.CircularProgressIndicator
 import com.varshudev.a1swaara.ui.components.themed.DefaultDialog
 import com.varshudev.a1swaara.ui.components.themed.SecondaryTextButton
+import com.varshudev.a1swaara.ui.components.themed.TextFieldDialog
 import com.varshudev.a1swaara.ui.screens.Route
 import com.varshudev.a1swaara.utils.bold
 import com.varshudev.a1swaara.utils.center
@@ -357,6 +358,78 @@ fun About() = SettingsCategoryScreen(
                 }
             )
         }
+
+        var localServerUrl by remember { mutableStateOf(DataPreferences.localOtaServerUrl) }
+        var showLocalServerDialog by remember { mutableStateOf(false) }
+
+        if (showLocalServerDialog) {
+            TextFieldDialog(
+                hintText = "http://192.168.1.X:8787 or 127.0.0.1:8787 (blank to disable)",
+                initialTextInput = localServerUrl,
+                onDismiss = { showLocalServerDialog = false },
+                onAccept = { url ->
+                    val cleaned = url.trim()
+                    localServerUrl = cleaned
+                    DataPreferences.localOtaServerUrl = cleaned
+                    showLocalServerDialog = false
+                    context.toast(if (cleaned.isNotBlank()) "Local OTA server set to $cleaned" else "Local OTA server disabled")
+                    if (cleaned.isNotBlank()) {
+                        coroutineScope.launch {
+                            val upd = SwaaraUpdateManager.checkForUpdates(context, forceCheck = true, showToastIfUpToDate = true)
+                            if (upd != null) {
+                                SwaaraUpdateManager.autoDownloadAndStage(context, upd, isSilentSession = true)
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
+        SettingsEntry(
+            title = "Local / LAN Patch Server",
+            text = if (localServerUrl.isNotBlank()) {
+                "Active: $localServerUrl (checked first before GitHub)"
+            } else {
+                "Host updates & delta patches from your PC (LAN IP or USB 127.0.0.1:8787)"
+            },
+            onClick = { showLocalServerDialog = true }
+        )
+
+        SettingsEntry(
+            title = "Toggle USB Local Server (127.0.0.1:8787)",
+            text = if (localServerUrl == "http://127.0.0.1:8787") {
+                "Enabled for adb reverse tcp:8787 tcp:8787 • Tap to clear"
+            } else {
+                "1-tap preset for USB debugging with local_ota_server.py --usb"
+            },
+            onClick = {
+                val next = if (localServerUrl == "http://127.0.0.1:8787") "" else "http://127.0.0.1:8787"
+                localServerUrl = next
+                DataPreferences.localOtaServerUrl = next
+                context.toast(if (next.isNotBlank()) "USB Local OTA enabled (127.0.0.1:8787)" else "USB Local OTA cleared")
+            }
+        )
+
+        SettingsEntry(
+            title = "Check & Auto-Download Update Now",
+            text = "Immediately check Local Server / Beta / GitHub and auto-download patch",
+            onClick = {
+                coroutineScope.launch {
+                    isCheckingUpdates = true
+                    val update = SwaaraUpdateManager.checkForUpdates(
+                        context = context,
+                        forceCheck = true,
+                        showToastIfUpToDate = true,
+                        suppressNotification = true
+                    )
+                    isCheckingUpdates = false
+                    if (update != null) {
+                        context.toast("Downloading v${update.version} automatically...")
+                        SwaaraUpdateManager.autoDownloadAndStage(context, update, isSilentSession = true)
+                    }
+                }
+            }
+        )
     }
 
     if (otaDialogOpen && (updateInfo != null || latestRelease != null)) {

@@ -65,6 +65,7 @@ import com.varshudev.a1swaara.cloud.SwaaraSupabaseClient
 import com.varshudev.a1swaara.cloud.SwaaraTopListenerManager
 import com.varshudev.a1swaara.cloud.SyncStatus
 import com.varshudev.a1swaara.ui.components.SwaaraColors
+import com.varshudev.a1swaara.ui.screens.wrapped.SwaaraWrappedSheenOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,6 +78,7 @@ import java.util.Locale
 fun SwaaraProfileScreen(
     onDismiss: () -> Unit,
     onNavigateToLeaderboard: () -> Unit,
+    onNavigateToWrapped: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -431,6 +433,7 @@ fun SwaaraProfileScreen(
 
                         // Display Name with Edit Button
                         Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -438,13 +441,17 @@ fun SwaaraProfileScreen(
                                 text = displayName,
                                 color = SwaaraColors.PrimaryText,
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(28.dp)
                                     .clip(CircleShape)
+                                    .background(SwaaraColors.DeepSurface)
                                     .clickable {
                                         editNameInput = displayName
                                         showEditNameDialog = true
@@ -452,7 +459,7 @@ fun SwaaraProfileScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.search),
+                                    painter = painterResource(id = R.drawable.pencil),
                                     contentDescription = "Edit Name",
                                     tint = SwaaraColors.SecondaryText,
                                     modifier = Modifier.size(13.dp)
@@ -699,7 +706,63 @@ fun SwaaraProfileScreen(
                 }
             }
 
-            // 5. Leaderboard Shortcut Showcase
+            // 5. Swaara Wrap Showcase Card (Always accessible in Profile)
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(Color(0xFFD6FF38), Color(0xFF7BFF7E), Color(0xFF2CE69B))
+                            )
+                        )
+                        .clickable { onNavigateToWrapped() }
+                ) {
+                    SwaaraWrappedSheenOverlay(modifier = Modifier.matchParentSize())
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Swaara 2026 Wrap",
+                                color = Color(0xFF111114),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Personal & community music recap",
+                                color = Color(0xFF1F2B1A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0xFF111114))
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "Play",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Leaderboard Shortcut Showcase
             item {
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(

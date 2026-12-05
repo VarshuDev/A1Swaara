@@ -179,11 +179,11 @@ fun SwaaraPulsingPlayButton(
                 }
             }
         } else {
-            // Solid Gradient Play / Pause State (Magenta -> Violet)
+            // Clean High-Contrast Pearlescent Play / Pause (Apple / Tidal flagship style)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(SwaaraMagenta, SwaaraViolet))),
+                    .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -191,8 +191,8 @@ fun SwaaraPulsingPlayButton(
                         id = if (isPlaying) R.drawable.pause else R.drawable.play
                     ),
                     contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size((size * 0.44f).dp)
+                    tint = Color(0xFF09090D),
+                    modifier = Modifier.size((size * 0.42f).dp)
                 )
             }
         }
@@ -255,93 +255,49 @@ fun SwaaraFuturisticScrubBar(
         ) {
             val totalWidthPx = constraints.maxWidth.toFloat()
 
-            // 1. Audio Waveform Spectrum Micro-Bars (32 dynamic subtle bars)
+            // Crisp Audio Waveform Scrub Bars (Played pure white, upcoming soft muted white)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(20.dp)
+                    .height(if (isDragging) 30.dp else 26.dp)
             ) {
-                val numBars = 36
-                val barWidth = 2.5.dp.toPx()
+                val numBars = 34
+                val barWidth = 3.dp.toPx()
                 val totalBarSpace = size.width
-                val spacing = (totalBarSpace - (numBars * barWidth)) / (numBars - 1)
+                val spacing = (totalBarSpace - (numBars * barWidth)) / (numBars - 1).coerceAtLeast(1)
 
                 for (i in 0 until numBars) {
-                    val barFraction = i.toFloat() / (numBars - 1)
+                    val barFraction = i.toFloat() / (numBars - 1).coerceAtLeast(1)
                     val isPast = barFraction <= displayFraction
-                    val waveHeight = ((sin(i * 0.65f) * 0.40f + 0.60f) * size.height * 0.80f).coerceAtLeast(3.dp.toPx())
+                    val normAmp = (0.30f + 0.70f * kotlin.math.abs(sin(i * 0.72f + 0.4f)))
+                    val waveHeight = (normAmp * size.height * 0.90f).coerceAtLeast(4.dp.toPx())
                     val x = i * (barWidth + spacing)
                     val y = (size.height - waveHeight) / 2f
 
                     drawRoundRect(
-                        brush = if (isPast) {
-                            Brush.verticalGradient(listOf(SwaaraMagenta, SwaaraViolet))
+                        color = if (isPast) {
+                            Color.White
                         } else {
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.12f),
-                                    Color.White.copy(alpha = 0.04f)
-                                )
-                            )
+                            Color.White.copy(alpha = 0.22f)
                         },
                         topLeft = Offset(x, y),
                         size = Size(barWidth, waveHeight),
-                        cornerRadius = CornerRadius(1.5.dp.toPx())
+                        cornerRadius = CornerRadius(2.dp.toPx())
                     )
                 }
-            }
-
-            // 2. Clean Scrub Track
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(displayFraction)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(SwaaraMagenta)
-                )
-            }
-
-            // 3. Compact Bright Thumb Indicator
-            val thumbOffsetXPx = (displayFraction * totalWidthPx).coerceIn(0f, totalWidthPx)
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(thumbOffsetXPx.roundToInt() - 7.dp.roundToPx(), 0) }
-                    .size(14.dp)
-                    .shadow(6.dp, CircleShape, ambientColor = SwaaraMagenta, spotColor = SwaaraMagenta)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .padding(2.5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(SwaaraMagenta)
-                )
             }
         }
 
         // Timestamps (Current Position vs Duration)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = formatTime(if (isDragging) (dragFraction * safeDuration).toLong() else currentPosition),
-                color = if (isDragging) SwaaraMagenta else SwaaraSecondaryText,
+                color = if (isDragging) Color.White else SwaaraSecondaryText,
                 fontSize = 11.5.sp,
-                fontWeight = if (isDragging) FontWeight.SemiBold else FontWeight.Normal
+                fontWeight = if (isDragging) FontWeight.Bold else FontWeight.Medium
             )
             Text(
                 text = formatTime(safeDuration),
