@@ -124,6 +124,60 @@ data class WrappedRoastReport(
     val altRoasts: List<String>
 )
 
+enum class WrappedMemeMood(val label: String) {
+    ALL("All"),
+    ROAST("Roast"),
+    FUNNY("Funny"),
+    SAD("Sad")
+}
+
+enum class WrappedMemeCardStyle(val label: String) {
+    WRAPPED_CLASH("Wrapped"),
+    VIRAL_POST("Post"),
+    CINEMA_DARK("Cinema")
+}
+
+@Immutable
+data class WrappedFunnyAward(
+    val tag: String,
+    val awardTitle: String,
+    val subtitle: String
+)
+
+@Immutable
+data class WrappedFunnyReport(
+    val badgeLabel: String,
+    val headline: String,
+    val punchline: String,
+    val awards: List<WrappedFunnyAward>,
+    val altPunchlines: List<String>
+)
+
+@Immutable
+data class WrappedSadReport(
+    val badgeLabel: String,
+    val headline: String,
+    val confession: String,
+    val sadMeterPct: Int,
+    val lateNightWindow: String,
+    val comfortTrackTitle: String,
+    val comfortArtistName: String,
+    val comfortTrackArtUrl: String?,
+    val altConfessions: List<String>
+)
+
+@Immutable
+data class WrappedIndianMemeTemplate(
+    val id: String,
+    val title: String,
+    val originShow: String,
+    val mood: WrappedMemeMood,
+    val drawableName: String,
+    val topCaption: String,
+    val bottomCaption: String,
+    val altCaptions: List<Pair<String, String>>
+)
+
 @Immutable
 data class SwaaraWrappedSummary(
     val timeframe: WrappedTimeframe,
@@ -144,5 +198,8 @@ data class SwaaraWrappedSummary(
     val topArtistFanBadge: String,
     val hiResOrMaxPercentage: Int,
     val persona: WrappedPersona,
-    val roastReport: WrappedRoastReport
+    val roastReport: WrappedRoastReport,
+    val funnyReport: WrappedFunnyReport = WrappedFunnyReport("", "", "", emptyList(), emptyList()),
+    val sadReport: WrappedSadReport = WrappedSadReport("", "", "", 50, "", "", "", null, emptyList()),
+    val memeTemplates: List<WrappedIndianMemeTemplate> = emptyList()
 )

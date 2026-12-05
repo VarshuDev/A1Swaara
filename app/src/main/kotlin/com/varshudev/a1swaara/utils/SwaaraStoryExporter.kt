@@ -24,6 +24,9 @@ import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.util.Log
 import androidx.core.content.FileProvider
 import coil3.ImageLoader
@@ -34,6 +37,9 @@ import coil3.toBitmap
 import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.service.PlayerService
 import com.varshudev.a1swaara.wrapped.SwaaraWrappedSummary
+import com.varshudev.a1swaara.wrapped.WrappedIndianMemeTemplate
+import com.varshudev.a1swaara.wrapped.WrappedMemeCardStyle
+import com.varshudev.a1swaara.wrapped.WrappedMemeMood
 import com.varshudev.a1swaara.wrapped.WrappedPosterEdition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1233,6 +1239,409 @@ object SwaaraStoryExporter {
         }
     }
 
+    /** Resolves bundled Indian meme template drawable IDs by resource name. */
+    fun resolveMemeDrawableRes(drawableName: String): Int = when (drawableName) {
+        "meme_panchayat_bezzati" -> R.drawable.meme_panchayat_bezzati
+        "meme_3idiots_kehna" -> R.drawable.meme_3idiots_kehna
+        "meme_mirzapur_munna" -> R.drawable.meme_mirzapur_munna
+        "meme_tmkoc_soch" -> R.drawable.meme_tmkoc_soch
+        "meme_herapheri_daro" -> R.drawable.meme_herapheri_daro
+        "meme_panchayat_binod" -> R.drawable.meme_panchayat_binod
+        "meme_welcome_control" -> R.drawable.meme_welcome_control
+        "meme_phirherapheri_paisa" -> R.drawable.meme_phirherapheri_paisa
+        "meme_3idiots_abba" -> R.drawable.meme_3idiots_abba
+        "meme_masaan_dukh" -> R.drawable.meme_masaan_dukh
+        "meme_adhm_chalta" -> R.drawable.meme_adhm_chalta
+        "meme_dil_se_bura" -> R.drawable.meme_dil_se_bura
+        else -> R.drawable.meme_panchayat_bezzati
+    }
+
+    /** Generates a 1080x1920 Desi Meme Wrap poster PNG ready for Instagram Stories or Gallery. */
+    suspend fun createIndianMemeCardBitmap(
+        context: Context,
+        template: WrappedIndianMemeTemplate,
+        topCaption: String,
+        bottomCaption: String,
+        summary: SwaaraWrappedSummary,
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+    ): Bitmap = withContext(Dispatchers.IO) {
+        val width = 1080
+        val height = 1920
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val (bgTop, bgBot, accentHex) = when (template.mood) {
+            WrappedMemeMood.ROAST -> Triple(0xFF210713.toInt(), 0xFF0A0810.toInt(), 0xFFFF3B6B.toInt())
+            WrappedMemeMood.FUNNY -> Triple(0xFF200A3C.toInt(), 0xFF0B0816.toInt(), 0xFFFFD60A.toInt())
+            WrappedMemeMood.SAD -> Triple(0xFF071026.toInt(), 0xFF130D24.toInt(), 0xFF74A4FF.toInt())
+            WrappedMemeMood.ALL -> Triple(0xFF14101A.toInt(), 0xFF0B0B11.toInt(), 0xFFD6FF38.toInt())
+        }
+        val (moodBadge, moodStamp) = when (template.mood) {
+            WrappedMemeMood.ROAST -> "BAWAAL ROAST" to "NO MERCY"
+            WrappedMemeMood.FUNNY -> "COMEDY CLUB" to "ZERO CHILL"
+            WrappedMemeMood.SAD -> "2 AM FEELS" to "IN FEELS"
+            WrappedMemeMood.ALL -> "DESI MEME" to "WRAP"
+        }
+
+        val bgPaint = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(bgTop, bgBot),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentHex
+            textSize = 32f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
+        }
+        val moodTag = if (template.mood == WrappedMemeMood.ALL) "DESI MEME WRAP" else "${template.mood.label.uppercase()} WRAP"
+        canvas.drawText("A1 SWAARA  •  $moodTag ${summary.year}", width / 2f, 210f, headerPaint)
+
+        val cardLeft = 72f
+        val cardRight = width - 72f
+        val cardW = cardRight - cardLeft
+        val textPad = 44f
+        val availTextW = (cardW - textPad * 2).toInt().coerceAtLeast(100)
+
+        val isCinema = cardStyle == WrappedMemeCardStyle.CINEMA_DARK
+        val topPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isCinema) 0xFFFFFFFF.toInt() else 0xFF111116.toInt()
+            textSize = 42f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val topText = topCaption.trim().ifBlank { template.topCaption }
+        @Suppress("DEPRECATION")
+        val topLayout = StaticLayout.Builder.obtain(topText, 0, topText.length, topPaint, availTextW)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(6f, 1.0f)
+            .build()
+
+        val rawMemeBmp = BitmapFactory.decodeResource(context.resources, resolveMemeDrawableRes(template.drawableName))
+        val memeW = rawMemeBmp?.width?.toFloat()?.coerceAtLeast(1f) ?: 720f
+        val memeH = rawMemeBmp?.height?.toFloat()?.coerceAtLeast(1f) ?: 405f
+        val boxW = cardW - 44f
+        val maxBoxH = 740f
+        val fitScale = minOf(boxW / memeW, maxBoxH / memeH)
+        val drawImgW = memeW * fitScale
+        val drawImgH = memeH * fitScale
+        val boxH = drawImgH.coerceIn(380f, maxBoxH)
+
+        val botPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isCinema) 0xFFFFE59E.toInt() else 0xFF2D2D38.toInt()
+            textSize = 31f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val botText = bottomCaption.trim().ifBlank { template.bottomCaption }
+        @Suppress("DEPRECATION")
+        val botLayout = StaticLayout.Builder.obtain(botText, 0, botText.length, botPaint, (availTextW - 220).coerceAtLeast(180))
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .build()
+
+        val topBarH = when (cardStyle) {
+            WrappedMemeCardStyle.WRAPPED_CLASH -> 78f
+            WrappedMemeCardStyle.VIRAL_POST -> 124f
+            WrappedMemeCardStyle.CINEMA_DARK -> 92f
+        }
+        val cardHeight = topBarH + 28f + topLayout.height + 28f + boxH + 28f + botLayout.height + 46f
+        val cardTop = ((height - cardHeight) / 2f).coerceIn(250f, 520f)
+        val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardHeight)
+
+        val cardBgColor = when (cardStyle) {
+            WrappedMemeCardStyle.WRAPPED_CLASH -> 0xFFFCFCFE.toInt()
+            WrappedMemeCardStyle.VIRAL_POST -> 0xFFFFFDF8.toInt()
+            WrappedMemeCardStyle.CINEMA_DARK -> 0xFF121017.toInt()
+        }
+        canvas.drawRoundRect(cardRect, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardBgColor })
+        canvas.drawRoundRect(
+            cardRect,
+            44f,
+            44f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 5f else 3f
+                color = if (cardStyle == WrappedMemeCardStyle.VIRAL_POST) 0x24000000 else accentHex
+            }
+        )
+
+        var yCursor = cardTop
+        when (cardStyle) {
+            WrappedMemeCardStyle.WRAPPED_CLASH -> {
+                val clipPath = Path().apply {
+                    addRoundRect(RectF(cardLeft, cardTop, cardRight, cardTop + topBarH), floatArrayOf(44f, 44f, 44f, 44f, 0f, 0f, 0f, 0f), Path.Direction.CW)
+                }
+                canvas.save()
+                canvas.clipPath(clipPath)
+                canvas.drawRect(cardLeft, cardTop, cardRight, cardTop + topBarH, Paint().apply { color = accentHex })
+                canvas.restore()
+
+                val barInk = if (template.mood == WrappedMemeMood.ROAST) 0xFFFFFFFF.toInt() else 0xFF111114.toInt()
+                val ribbonLeft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = barInk
+                    textSize = 27f
+                    typeface = Typeface.DEFAULT_BOLD
+                }
+                canvas.drawText("$moodBadge  •  ${template.title.uppercase()}", cardLeft + textPad, cardTop + 49f, ribbonLeft)
+
+                val stampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = barInk
+                    textSize = 25f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.RIGHT
+                }
+                canvas.drawText(moodStamp, cardRight - textPad, cardTop + 49f, stampPaint)
+                yCursor += topBarH + 28f
+            }
+            WrappedMemeCardStyle.VIRAL_POST -> {
+                val avCx = cardLeft + textPad + 34f
+                val avCy = cardTop + 62f
+                val avPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(avCx - 34f, avCy - 34f, avCx + 34f, avCy + 34f, intArrayOf(0xFFF58529.toInt(), 0xFFDD2A7B.toInt(), 0xFF8134AF.toInt()), null, Shader.TileMode.CLAMP)
+                }
+                canvas.drawCircle(avCx, avCy, 34f, avPaint)
+                canvas.drawText("A1", avCx, avCy + 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFFFFFF.toInt()
+                    textSize = 27f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.CENTER
+                })
+                canvas.drawText("Swaara Wrap ✓", cardLeft + textPad + 86f, cardTop + 56f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF111116.toInt()
+                    textSize = 30f
+                    typeface = Typeface.DEFAULT_BOLD
+                })
+                canvas.drawText("${template.originShow}  •  ${summary.totalMinutes} mins", cardLeft + textPad + 86f, cardTop + 92f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF6A6A7A.toInt()
+                    textSize = 24f
+                    typeface = Typeface.DEFAULT_BOLD
+                })
+                canvas.drawText(moodStamp, cardRight - textPad, cardTop + 68f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF111116.toInt()
+                    textSize = 24f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.RIGHT
+                })
+                yCursor += topBarH + 20f
+            }
+            WrappedMemeCardStyle.CINEMA_DARK -> {
+                val tagRect = RectF(cardLeft + textPad, cardTop + 28f, cardLeft + textPad + 270f, cardTop + 76f)
+                canvas.drawRoundRect(tagRect, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentHex })
+                canvas.drawText(moodBadge, tagRect.centerX(), tagRect.centerY() + 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF111114.toInt()
+                    textSize = 24f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.CENTER
+                })
+                canvas.drawText(template.originShow, cardRight - textPad, cardTop + 62f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xB8FFFFFF.toInt()
+                    textSize = 26f
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.RIGHT
+                })
+                yCursor += topBarH + 24f
+            }
+        }
+
+        canvas.save()
+        canvas.translate(cardLeft + textPad, yCursor)
+        topLayout.draw(canvas)
+        canvas.restore()
+        yCursor += topLayout.height + 28f
+
+        // Dark theater matte container preserving 100% uncropped aspect ratio of tall or wide memes
+        val boxLeft = cardLeft + 22f
+        val boxRect = RectF(boxLeft, yCursor, boxLeft + boxW, yCursor + boxH)
+        canvas.drawRoundRect(boxRect, 24f, 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0C0C11.toInt() })
+        if (rawMemeBmp != null) {
+            val imgLeft = boxRect.centerX() - drawImgW / 2f
+            val imgTop = boxRect.centerY() - drawImgH / 2f
+            val imgDst = RectF(imgLeft, imgTop, imgLeft + drawImgW, imgTop + drawImgH)
+            val roundedMeme = getRoundedCornerBitmap(rawMemeBmp, 20f)
+            canvas.drawBitmap(roundedMeme, Rect(0, 0, roundedMeme.width, roundedMeme.height), imgDst, Paint(Paint.FILTER_BITMAP_FLAG))
+            if (roundedMeme !== rawMemeBmp) roundedMeme.recycle()
+            rawMemeBmp.recycle()
+        }
+        yCursor += boxH + 28f
+
+        canvas.save()
+        canvas.translate(cardLeft + textPad, yCursor)
+        botLayout.draw(canvas)
+        canvas.restore()
+
+        val statText = "${summary.streakDays}d • ${summary.peakHourLabel}"
+        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isCinema) 0x99FFFFFF.toInt() else 0xFF111116.toInt()
+            textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText(statText, cardRight - textPad, yCursor + 28f, pillPaint)
+
+        val originPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentHex
+            textSize = 27f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("${template.title} (${template.originShow})", width / 2f, cardRect.bottom + 76f, originPaint)
+
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFDADAE6.toInt()
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val topSongTitle = summary.topSongs.firstOrNull()?.title?.take(24) ?: "A1 Swaara"
+        canvas.drawText("#1 $topSongTitle  •  ${summary.totalMinutes} mins  •  swaara.devs.li", width / 2f, height - 110f, footerPaint)
+
+        bitmap
+    }
+
+    private suspend fun shareWrapBitmapViaChooser(
+        context: Context,
+        bitmap: Bitmap,
+        summary: SwaaraWrappedSummary,
+        filePrefix: String,
+        chooserTitle: String
+    ) {
+        val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
+        val file = File(cachePath, "${filePrefix}_${System.currentTimeMillis()}.png")
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
+            clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        withContext(Dispatchers.Main) {
+            context.startActivity(chooser)
+        }
+    }
+
+    private suspend fun saveWrapBitmapToGallery(
+        context: Context,
+        bitmap: Bitmap,
+        filename: String,
+        toastSuccess: String
+    ) {
+        var saved = false
+        try {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/A1_Swaara")
+                }
+            }
+            val imageUri = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                contentValues
+            )
+            if (imageUri != null) {
+                context.contentResolver.openOutputStream(imageUri)?.use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    saved = true
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "MediaStore Wrap insert failed, using fallback", e)
+        }
+
+        if (!saved) {
+            val fallbackDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                "A1_Swaara"
+            ).apply { mkdirs() }
+            val targetFile = File(fallbackDir, filename)
+            FileOutputStream(targetFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("image/png"), null)
+        }
+        bitmap.recycle()
+
+        withContext(Dispatchers.Main) {
+            context.toast(toastSuccess)
+        }
+    }
+
+    suspend fun shareIndianMemeToInstagram(
+        context: Context,
+        template: WrappedIndianMemeTemplate,
+        topCaption: String,
+        bottomCaption: String,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition,
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = createIndianMemeCardBitmap(context, template, topCaption, bottomCaption, summary, cardStyle)
+            shareWrapBitmapToInstagram(context, bitmap, summary, edition)
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share Indian meme to Instagram", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to share meme to Instagram: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    suspend fun shareIndianMemeChooser(
+        context: Context,
+        template: WrappedIndianMemeTemplate,
+        topCaption: String,
+        bottomCaption: String,
+        summary: SwaaraWrappedSummary,
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = createIndianMemeCardBitmap(context, template, topCaption, bottomCaption, summary, cardStyle)
+            shareWrapBitmapViaChooser(context, bitmap, summary, "swaara_meme", "Share Desi Wrap Meme to...")
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share meme", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to share meme: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    suspend fun saveIndianMemeToGallery(
+        context: Context,
+        template: WrappedIndianMemeTemplate,
+        topCaption: String,
+        bottomCaption: String,
+        summary: SwaaraWrappedSummary,
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = createIndianMemeCardBitmap(context, template, topCaption, bottomCaption, summary, cardStyle)
+            saveWrapBitmapToGallery(
+                context = context,
+                bitmap = bitmap,
+                filename = "A1_Swaara_Meme_${template.id}_${System.currentTimeMillis()}.png",
+                toastSuccess = "Meme Wrap saved to Gallery"
+            )
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to save meme", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to save meme: ${e.localizedMessage}")
+            }
+        }
+    }
+
     suspend fun shareWrappedPoster(
         context: Context,
         summary: SwaaraWrappedSummary,
@@ -1240,27 +1649,7 @@ object SwaaraStoryExporter {
     ) = withContext(Dispatchers.IO) {
         try {
             val bitmap = createWrappedPosterBitmap(context, summary, edition)
-            val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
-            val file = File(cachePath, "swaara_wrap_${System.currentTimeMillis()}.png")
-            FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            }
-            bitmap.recycle()
-
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
-                clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            val chooser = Intent.createChooser(shareIntent, "Share Swaara Wrap Card...").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            withContext(Dispatchers.Main) {
-                context.startActivity(chooser)
-            }
+            shareWrapBitmapViaChooser(context, bitmap, summary, "swaara_wrap", "Share Swaara Wrap Card...")
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to share Wrap poster", e)
             withContext(Dispatchers.Main) {
@@ -1276,47 +1665,12 @@ object SwaaraStoryExporter {
     ) = withContext(Dispatchers.IO) {
         try {
             val bitmap = createWrappedPosterBitmap(context, summary, edition)
-            val filename = "A1_Swaara_Wrap_${summary.year}_${System.currentTimeMillis()}.png"
-            var saved = false
-
-            try {
-                val contentValues = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/A1_Swaara")
-                    }
-                }
-                val imageUri = context.contentResolver.insert(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    contentValues
-                )
-                if (imageUri != null) {
-                    context.contentResolver.openOutputStream(imageUri)?.use { out ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                        saved = true
-                    }
-                }
-            } catch (e: Throwable) {
-                Log.w(TAG, "MediaStore Wrap insert failed, using fallback", e)
-            }
-
-            if (!saved) {
-                val fallbackDir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                    "A1_Swaara"
-                ).apply { mkdirs() }
-                val targetFile = File(fallbackDir, filename)
-                FileOutputStream(targetFile).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                }
-                MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("image/png"), null)
-            }
-            bitmap.recycle()
-
-            withContext(Dispatchers.Main) {
-                context.toast("Swaara Wrap Card saved to Gallery")
-            }
+            saveWrapBitmapToGallery(
+                context = context,
+                bitmap = bitmap,
+                filename = "A1_Swaara_Wrap_${summary.year}_${System.currentTimeMillis()}.png",
+                toastSuccess = "Swaara Wrap Card saved to Gallery"
+            )
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to save Wrap poster", e)
             withContext(Dispatchers.Main) {

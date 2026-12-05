@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,25 +26,32 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,6 +105,9 @@ import com.varshudev.a1swaara.utils.toast
 import com.varshudev.a1swaara.wrapped.SwaaraWrappedAggregator
 import com.varshudev.a1swaara.wrapped.SwaaraWrappedSummary
 import com.varshudev.a1swaara.wrapped.WrappedArtistStat
+import com.varshudev.a1swaara.wrapped.WrappedIndianMemeTemplate
+import com.varshudev.a1swaara.wrapped.WrappedMemeCardStyle
+import com.varshudev.a1swaara.wrapped.WrappedMemeMood
 import com.varshudev.a1swaara.wrapped.WrappedPosterEdition
 import com.varshudev.a1swaara.wrapped.WrappedSongStat
 import com.varshudev.a1swaara.wrapped.WrappedTimeframe
@@ -109,7 +120,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-private const val TOTAL_WRAPPED_SLIDES = 8
+private const val TOTAL_WRAPPED_SLIDES = 11
 private const val SLIDE_DURATION_MS = 6500L
 
 @Composable
@@ -132,6 +143,12 @@ fun SwaaraWrappedScreen(
     var previewingSongId by remember { mutableStateOf<String?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var isSavingPlaylist by remember { mutableStateOf(false) }
+    var memeMoodFilter by remember { mutableStateOf(WrappedMemeMood.ALL) }
+    var memeCardStyle by remember { mutableStateOf(WrappedMemeCardStyle.WRAPPED_CLASH) }
+    var selectedMemeId by remember { mutableStateOf("panchayat_bezzati") }
+    var memeAltIndex by remember { mutableIntStateOf(0) }
+    var memeCustomTop by remember { mutableStateOf<String?>(null) }
+    var memeCustomBottom by remember { mutableStateOf<String?>(null) }
     val slideCaptureLayer = rememberGraphicsLayer()
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { TOTAL_WRAPPED_SLIDES })
@@ -177,7 +194,7 @@ fun SwaaraWrappedScreen(
     }
 
     val currentPage = pagerState.currentPage
-    val isDarkHeaderInk = currentPage == 3 || (currentPage == 7 && posterEdition.isLightSurface)
+    val isDarkHeaderInk = currentPage == 3 || (currentPage == 10 && posterEdition.isLightSurface)
 
     Box(
         modifier = modifier
@@ -203,6 +220,21 @@ fun SwaaraWrappedScreen(
             }
         } else {
             val activeSummary = summary!!
+            val filteredMemes = remember(activeSummary, memeMoodFilter) {
+                if (memeMoodFilter == WrappedMemeMood.ALL) {
+                    activeSummary.memeTemplates
+                } else {
+                    activeSummary.memeTemplates.filter { it.mood == memeMoodFilter }
+                }
+            }
+            val activeMemeTemplate = filteredMemes.firstOrNull { it.id == selectedMemeId }
+                ?: filteredMemes.firstOrNull()
+                ?: activeSummary.memeTemplates.firstOrNull()
+            val activeCaptionPair = activeMemeTemplate?.altCaptions?.getOrElse(
+                memeAltIndex % activeMemeTemplate.altCaptions.size.coerceAtLeast(1)
+            ) { activeMemeTemplate.topCaption to activeMemeTemplate.bottomCaption }
+            val resolvedMemeTop = memeCustomTop ?: activeCaptionPair?.first ?: activeMemeTemplate?.topCaption.orEmpty()
+            val resolvedMemeBottom = memeCustomBottom ?: activeCaptionPair?.second ?: activeMemeTemplate?.bottomCaption.orEmpty()
 
             // Record live animated background + slide layer (without top chrome overlay) for 1-tap Instagram Story export
             Box(
@@ -258,7 +290,14 @@ fun SwaaraWrappedScreen(
                             .padding(top = 74.dp, bottom = 26.dp, start = 24.dp, end = 24.dp)
                     ) {
                         when (page) {
-                            0 -> SlideIntro(summary = activeSummary, isActive = currentPage == 0)
+                            0 -> SlideIntro(
+                                summary = activeSummary,
+                                isActive = currentPage == 0,
+                                onJumpToSlide = { targetPage ->
+                                    isAutoPlaying = false
+                                    coroutineScope.launch { pagerState.animateScrollToPage(targetPage) }
+                                }
+                            )
                             1 -> SlideMinutes(summary = activeSummary, isActive = currentPage == 1)
                             2 -> SlideTopArtist(summary = activeSummary, isActive = currentPage == 2)
                             3 -> SlideTopArtistsList(summary = activeSummary, isActive = currentPage == 3)
@@ -291,7 +330,119 @@ fun SwaaraWrappedScreen(
                                 isActive = currentPage == 5,
                                 onUserInteract = { isAutoPlaying = false }
                             )
-                            6 -> SlideAudioAura(summary = activeSummary, isActive = currentPage == 6)
+                            6 -> SlideFunnyWrap(
+                                summary = activeSummary,
+                                isActive = currentPage == 6,
+                                onUserInteract = { isAutoPlaying = false }
+                            )
+                            7 -> SlideSadWrap(
+                                summary = activeSummary,
+                                isActive = currentPage == 7,
+                                onUserInteract = { isAutoPlaying = false }
+                            )
+                            8 -> SlideIndianMemeWrap(
+                                summary = activeSummary,
+                                moodFilter = memeMoodFilter,
+                                cardStyle = memeCardStyle,
+                                templates = filteredMemes,
+                                selectedTemplate = activeMemeTemplate,
+                                topCaption = resolvedMemeTop,
+                                bottomCaption = resolvedMemeBottom,
+                                isExporting = isExporting,
+                                onSelectMood = { mood ->
+                                    isAutoPlaying = false
+                                    memeMoodFilter = mood
+                                    memeCustomTop = null
+                                    memeCustomBottom = null
+                                },
+                                onSelectCardStyle = { style ->
+                                    isAutoPlaying = false
+                                    memeCardStyle = style
+                                },
+                                onSelectTemplate = { tpl ->
+                                    isAutoPlaying = false
+                                    selectedMemeId = tpl.id
+                                    memeAltIndex = 0
+                                    memeCustomTop = null
+                                    memeCustomBottom = null
+                                },
+                                onShuffleCaption = {
+                                    isAutoPlaying = false
+                                    memeCustomTop = null
+                                    memeCustomBottom = null
+                                    memeAltIndex++
+                                },
+                                onUpdateCustomCaptions = { newTop, newBottom ->
+                                    isAutoPlaying = false
+                                    memeCustomTop = newTop.ifBlank { null }
+                                    memeCustomBottom = newBottom.ifBlank { null }
+                                },
+                                onShareInstagram = {
+                                    val tpl = activeMemeTemplate ?: return@SlideIndianMemeWrap
+                                    if (!isExporting) {
+                                        isAutoPlaying = false
+                                        isExporting = true
+                                        coroutineScope.launch {
+                                            try {
+                                                SwaaraStoryExporter.shareIndianMemeToInstagram(
+                                                    context = context,
+                                                    template = tpl,
+                                                    topCaption = resolvedMemeTop,
+                                                    bottomCaption = resolvedMemeBottom,
+                                                    summary = activeSummary,
+                                                    edition = posterEdition,
+                                                    cardStyle = memeCardStyle
+                                                )
+                                            } finally {
+                                                isExporting = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onSaveMeme = {
+                                    val tpl = activeMemeTemplate ?: return@SlideIndianMemeWrap
+                                    if (!isExporting) {
+                                        isAutoPlaying = false
+                                        isExporting = true
+                                        coroutineScope.launch {
+                                            try {
+                                                SwaaraStoryExporter.saveIndianMemeToGallery(
+                                                    context = context,
+                                                    template = tpl,
+                                                    topCaption = resolvedMemeTop,
+                                                    bottomCaption = resolvedMemeBottom,
+                                                    summary = activeSummary,
+                                                    cardStyle = memeCardStyle
+                                                )
+                                            } finally {
+                                                isExporting = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onShareMore = {
+                                    val tpl = activeMemeTemplate ?: return@SlideIndianMemeWrap
+                                    if (!isExporting) {
+                                        isAutoPlaying = false
+                                        isExporting = true
+                                        coroutineScope.launch {
+                                            try {
+                                                SwaaraStoryExporter.shareIndianMemeChooser(
+                                                    context = context,
+                                                    template = tpl,
+                                                    topCaption = resolvedMemeTop,
+                                                    bottomCaption = resolvedMemeBottom,
+                                                    summary = activeSummary,
+                                                    cardStyle = memeCardStyle
+                                                )
+                                            } finally {
+                                                isExporting = false
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                            9 -> SlideAudioAura(summary = activeSummary, isActive = currentPage == 9)
                             else -> SlideSharePoster(
                                 summary = activeSummary,
                                 edition = posterEdition,
@@ -445,6 +596,16 @@ fun SwaaraWrappedScreen(
                                                     summary = activeSummary,
                                                     edition = posterEdition
                                                 )
+                                            } else if (currentPage == 8 && activeMemeTemplate != null) {
+                                                SwaaraStoryExporter.shareIndianMemeToInstagram(
+                                                    context = context,
+                                                    template = activeMemeTemplate,
+                                                    topCaption = resolvedMemeTop,
+                                                    bottomCaption = resolvedMemeBottom,
+                                                    summary = activeSummary,
+                                                    edition = posterEdition,
+                                                    cardStyle = memeCardStyle
+                                                )
                                             } else {
                                                 val captured = slideCaptureLayer.toImageBitmap().asAndroidBitmap()
                                                 SwaaraStoryExporter.shareWrappedSlideToInstagram(
@@ -513,7 +674,11 @@ fun SwaaraWrappedScreen(
 }
 
 @Composable
-private fun SlideIntro(summary: SwaaraWrappedSummary, isActive: Boolean) {
+private fun SlideIntro(
+    summary: SwaaraWrappedSummary,
+    isActive: Boolean,
+    onJumpToSlide: (Int) -> Unit
+) {
     val pulseTransition = rememberInfiniteTransition(label = "intro_cta")
     val ctaScale by pulseTransition.animateFloat(
         initialValue = 1f,
@@ -631,30 +796,69 @@ private fun SlideIntro(summary: SwaaraWrappedSummary, isActive: Boolean) {
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "A1 Swaara",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Box(
-                modifier = Modifier
-                    .scale(ctaScale)
-                    .clip(CircleShape)
-                    .background(Color(0xFFD6FF38))
-                    .padding(horizontal = 16.dp, vertical = 9.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "QUICK JUMP PACKS",
+                    color = Color(0xFFA0A0B8),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.4.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "Roast" to 5,
+                        "Funny" to 6,
+                        "Sad" to 7,
+                        "Desi Memes" to 8
+                    ).forEach { (label, targetSlide) ->
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0x28FFFFFF))
+                                .border(1.dp, Color(0x40FFFFFF), CircleShape)
+                                .clickable { onJumpToSlide(targetSlide) }
+                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Tap right to begin →",
-                    color = Color(0xFF111114),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Black
+                    text = "A1 Swaara",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
+                Box(
+                    modifier = Modifier
+                        .scale(ctaScale)
+                        .clip(CircleShape)
+                        .background(Color(0xFFD6FF38))
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "Tap right to begin →",
+                        color = Color(0xFF111114),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
             }
         }
     }
@@ -1673,6 +1877,848 @@ private fun SlideAudioAura(summary: SwaaraWrappedSummary, isActive: Boolean) {
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+private fun SlideFunnyWrap(
+    summary: SwaaraWrappedSummary,
+    isActive: Boolean,
+    onUserInteract: () -> Unit
+) {
+    val funny = summary.funnyReport
+    var altIdx by remember(funny.headline, summary.timeframe) { mutableIntStateOf(0) }
+    val activePunchline = funny.altPunchlines.getOrElse(altIdx % funny.altPunchlines.size.coerceAtLeast(1)) {
+        funny.punchline
+    }
+    val badgeScale = remember { Animatable(0.84f) }
+    LaunchedEffect(isActive, funny.headline) {
+        if (isActive) {
+            badgeScale.snapTo(0.84f)
+            badgeScale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow))
+        } else {
+            badgeScale.snapTo(1f)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                modifier = Modifier
+                    .scale(badgeScale.value)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFFE600))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = funny.badgeLabel.ifBlank { "SWAARA COMEDY AWARDS" },
+                    color = Color(0xFF190A30),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.3.sp
+                )
+            }
+            Text(
+                text = funny.headline.ifBlank { "Zero Chill Soundcheck" },
+                color = Color.White,
+                fontSize = 31.sp,
+                lineHeight = 33.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-1).sp
+            )
+            Text(
+                text = activePunchline,
+                color = Color(0xFFF3EBFF),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 20.sp
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            funny.awards.forEachIndexed { idx, award ->
+                var shown by remember(isActive, award.tag) { mutableStateOf(!isActive) }
+                LaunchedEffect(isActive, award.tag) {
+                    if (isActive) {
+                        shown = false
+                        delay(110L + 100L * idx)
+                        shown = true
+                    }
+                }
+                AnimatedVisibility(
+                    visible = shown,
+                    enter = fadeIn(tween(260)) + slideInVertically(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) { 40 }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xCC17092B))
+                            .border(1.dp, Color(0x45FFE600), RoundedCornerShape(18.dp))
+                            .padding(14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = award.tag,
+                                color = Color(0xFFFFE600),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                text = award.awardTitle,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                text = award.subtitle,
+                                color = Color(0xFFD8CBEF),
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Tap IG Story above to flex",
+                color = Color(0xFFD1C2EA),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFFFFE600))
+                    .clickable {
+                        onUserInteract()
+                        altIdx++
+                    }
+                    .padding(horizontal = 15.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Next Joke ↻",
+                    color = Color(0xFF190A30),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlideSadWrap(
+    summary: SwaaraWrappedSummary,
+    isActive: Boolean,
+    onUserInteract: () -> Unit
+) {
+    val sad = summary.sadReport
+    var altIdx by remember(sad.headline, summary.timeframe) { mutableIntStateOf(0) }
+    val activeConfession = sad.altConfessions.getOrElse(altIdx % sad.altConfessions.size.coerceAtLeast(1)) {
+        sad.confession
+    }
+    val spiralFill = remember { Animatable(0f) }
+    LaunchedEffect(isActive, sad.sadMeterPct) {
+        val target = (sad.sadMeterPct / 100f).coerceIn(0.2f, 1f)
+        if (isActive) {
+            spiralFill.snapTo(0f)
+            spiralFill.animateTo(target, tween(900, easing = FastOutSlowInEasing))
+        } else {
+            spiralFill.snapTo(target)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0x2E7AA8FF))
+                    .border(1.dp, Color(0x557AA8FF), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = sad.badgeLabel.ifBlank { "2 AM FEELS REPORT" },
+                    color = Color(0xFFAECBFF),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.4.sp
+                )
+            }
+            Text(
+                text = sad.headline.ifBlank { "Main Character Tears" },
+                color = Color.White,
+                fontSize = 31.sp,
+                lineHeight = 33.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-1).sp
+            )
+            Text(
+                text = activeConfession,
+                color = Color(0xFFD5E1FA),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 20.sp
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xC20B1328))
+                    .border(1.dp, Color(0x3D7AA8FF), RoundedCornerShape(22.dp))
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "OVERTHINKING INDEX",
+                                color = Color(0xFF9CB4E0),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                text = "${sad.sadMeterPct}% IN FEELS",
+                                color = Color(0xFF7AA8FF),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x24FFFFFF))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(spiralFill.value)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFF7AA8FF), Color(0xFF9D6BFF))
+                                        )
+                                    )
+                            )
+                        }
+                        Text(
+                            text = sad.lateNightWindow,
+                            color = Color(0xFFB4C5E8),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0x22FFFFFF))
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        WrappedSquareArtwork(
+                            imageUrl = sad.comfortTrackArtUrl,
+                            fallbackLabel = sad.comfortTrackTitle,
+                            size = 56.dp,
+                            cornerRadius = 14.dp,
+                            borderWidth = 1.5.dp,
+                            borderColor = Color(0xFF7AA8FF),
+                            bgColor = Color(0xFF152242),
+                            textColor = Color.White
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "EMOTIONAL SUPPORT TRACK",
+                                color = Color(0xFF7AA8FF),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.1.sp
+                            )
+                            Text(
+                                text = sad.comfortTrackTitle,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = sad.comfortArtistName,
+                                color = Color(0xFFC2D0EE),
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Certified late-night soundtrack",
+                color = Color(0xFF99ACCF),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFF7AA8FF))
+                    .clickable {
+                        onUserInteract()
+                        altIdx++
+                    }
+                    .padding(horizontal = 15.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Other Feels ↻",
+                    color = Color(0xFF070C1E),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlideIndianMemeWrap(
+    summary: SwaaraWrappedSummary,
+    moodFilter: WrappedMemeMood,
+    cardStyle: WrappedMemeCardStyle,
+    templates: List<WrappedIndianMemeTemplate>,
+    selectedTemplate: WrappedIndianMemeTemplate?,
+    topCaption: String,
+    bottomCaption: String,
+    isExporting: Boolean,
+    onSelectMood: (WrappedMemeMood) -> Unit,
+    onSelectCardStyle: (WrappedMemeCardStyle) -> Unit,
+    onSelectTemplate: (WrappedIndianMemeTemplate) -> Unit,
+    onShuffleCaption: () -> Unit,
+    onUpdateCustomCaptions: (String, String) -> Unit,
+    onShareInstagram: () -> Unit,
+    onSaveMeme: () -> Unit,
+    onShareMore: () -> Unit
+) {
+    var showEditDialog by remember { mutableStateOf(false) }
+
+    if (showEditDialog && selectedTemplate != null) {
+        var draftTop by remember(topCaption) { mutableStateOf(topCaption) }
+        var draftBottom by remember(bottomCaption) { mutableStateOf(bottomCaption) }
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            containerColor = Color(0xFF17141F),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = { Text("Customize Meme Text", fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draftTop,
+                        onValueChange = { draftTop = it },
+                        label = { Text("Top Setup") },
+                        maxLines = 3
+                    )
+                    OutlinedTextField(
+                        value = draftBottom,
+                        onValueChange = { draftBottom = it },
+                        label = { Text("Bottom Punchline") },
+                        maxLines = 2
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateCustomCaptions(draftTop, draftBottom)
+                    showEditDialog = false
+                }) {
+                    Text("Apply", color = Color(0xFFFFD166), fontWeight = FontWeight.Black)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) {
+                    Text("Cancel", color = Color(0xFFB5B5C7))
+                }
+            }
+        )
+    }
+
+    val tplMood = selectedTemplate?.mood ?: WrappedMemeMood.FUNNY
+    val moodAccent = when (tplMood) {
+        WrappedMemeMood.ROAST -> Color(0xFFFF3B6B)
+        WrappedMemeMood.FUNNY -> Color(0xFFFFD60A)
+        WrappedMemeMood.SAD -> Color(0xFF74A4FF)
+        WrappedMemeMood.ALL -> Color(0xFFD6FF38)
+    }
+    val moodBadge = when (tplMood) {
+        WrappedMemeMood.ROAST -> "BAWAAL ROAST"
+        WrappedMemeMood.FUNNY -> "COMEDY CLUB"
+        WrappedMemeMood.SAD -> "2 AM FEELS"
+        WrappedMemeMood.ALL -> "DESI MEME"
+    }
+    val moodStamp = when (tplMood) {
+        WrappedMemeMood.ROAST -> "NO MERCY"
+        WrappedMemeMood.FUNNY -> "ZERO CHILL"
+        WrappedMemeMood.SAD -> "IN FEELS"
+        WrappedMemeMood.ALL -> "WRAP"
+    }
+    val statChipText = "${summary.streakDays}d • ${summary.peakHourLabel}"
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Header + Compact Mood Filter & 3 Card Style Switcher
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                WrappedMemeMood.entries.forEach { mood ->
+                    val active = mood == moodFilter
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (active) Color(0xFFFFD166) else Color(0x24FFFFFF))
+                            .clickable { onSelectMood(mood) }
+                            .padding(horizontal = 9.dp, vertical = 4.5.dp)
+                    ) {
+                        Text(
+                            text = mood.label,
+                            color = if (active) Color(0xFF140D0B) else Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                WrappedMemeCardStyle.entries.forEach { style ->
+                    val active = style == cardStyle
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (active) Color.White else Color(0x22FFFFFF))
+                            .clickable { onSelectCardStyle(style) }
+                            .padding(horizontal = 8.dp, vertical = 4.5.dp)
+                    ) {
+                        Text(
+                            text = style.label,
+                            color = if (active) Color(0xFF111114) else Color(0xFFE0DCEB),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Upgraded 3-Style Indian Meme Card with uncropped aspect-safe frame
+        if (selectedTemplate != null) {
+            val cardBg = when (cardStyle) {
+                WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFFCFCFE)
+                WrappedMemeCardStyle.VIRAL_POST -> Color(0xFFFFFDF8)
+                WrappedMemeCardStyle.CINEMA_DARK -> Color(0xFF121017)
+            }
+            val cardBorder = when (cardStyle) {
+                WrappedMemeCardStyle.WRAPPED_CLASH -> moodAccent
+                WrappedMemeCardStyle.VIRAL_POST -> Color(0x22000000)
+                WrappedMemeCardStyle.CINEMA_DARK -> moodAccent.copy(alpha = 0.45f)
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .padding(vertical = 6.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(cardBg)
+                    .border(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.dp else 1.dp, cardBorder, RoundedCornerShape(22.dp))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Style-specific Top Bar
+                    when (cardStyle) {
+                        WrappedMemeCardStyle.WRAPPED_CLASH -> {
+                            val barInk = if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF111114)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(moodAccent)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$moodBadge • ${selectedTemplate.title.uppercase()}",
+                                    color = barInk,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.7.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0x28000000))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = moodStamp,
+                                        color = barInk,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+                        }
+                        WrappedMemeCardStyle.VIRAL_POST -> {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("A1", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "Swaara Wrap ✓",
+                                            color = Color(0xFF111116),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                        Text(
+                                            text = "${selectedTemplate.originShow} • ${summary.totalMinutes} mins",
+                                            color = Color(0xFF6A6A7A),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(moodAccent.copy(alpha = 0.22f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = moodStamp,
+                                        color = Color(0xFF111116),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+                        }
+                        WrappedMemeCardStyle.CINEMA_DARK -> {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(moodAccent)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = moodBadge,
+                                        color = Color(0xFF111114),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.8.sp
+                                    )
+                                }
+                                Text(
+                                    text = selectedTemplate.originShow,
+                                    color = Color(0xB8FFFFFF),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    // Card Content Body
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = topCaption,
+                            color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color.White else Color(0xFF111116),
+                            fontSize = 13.5.sp,
+                            lineHeight = 17.5.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        // Uncropped dark theater matte container so tall (Binod) & 16:9 movie dialogue render intact
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 132.dp, max = 198.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0C0C11))
+                                .border(1.dp, if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x28FFFFFF) else Color(0x1F000000), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(selectedTemplate.drawableName)),
+                                contentDescription = selectedTemplate.title,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 198.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x14FFFFFF) else Color.Transparent)
+                                .padding(horizontal = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) 8.dp else 0.dp, vertical = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) 5.dp else 0.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = bottomCaption,
+                                color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0xFFFFE59E) else Color(0xFF2D2D38),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) Color(0xFF111116) else Color.Transparent)
+                                    .padding(horizontal = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 7.dp else 0.dp, vertical = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.5.dp else 0.dp)
+                            ) {
+                                Text(
+                                    text = statChipText,
+                                    color = when (cardStyle) {
+                                        WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFD6FF38)
+                                        WrappedMemeCardStyle.VIRAL_POST -> Color(0xFF7B7B8C)
+                                        WrappedMemeCardStyle.CINEMA_DARK -> Color(0x99FFFFFF)
+                                    },
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Controls: Thumbnail Picker + Caption Controls + IG Story Share
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(templates, key = { it.id }) { tpl ->
+                    val isSel = tpl.id == selectedTemplate?.id
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(68.dp)
+                            .clickable { onSelectTemplate(tpl) }
+                    ) {
+                        Image(
+                            painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(tpl.drawableName)),
+                            contentDescription = tpl.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(width = 64.dp, height = 46.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = if (isSel) 2.5.dp else 1.dp,
+                                    color = if (isSel) Color(0xFFFFD166) else Color(0x40FFFFFF),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = tpl.title,
+                            color = if (isSel) Color(0xFFFFD166) else Color(0xFFCAC2D6),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x28FFFFFF))
+                        .clickable(onClick = onShuffleCaption),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Shuffle Text ↻",
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x28FFFFFF))
+                        .clickable { showEditDialog = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Edit Text",
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1.7f)
+                        .height(42.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
+                            )
+                        )
+                        .clickable(enabled = !isExporting, onClick = onShareInstagram),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        InstagramGlyph(size = 15.dp, tint = Color.White)
+                        Text(
+                            text = if (isExporting) "Sharing…" else "Share IG Story",
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(0.8f)
+                        .height(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFFD166))
+                        .clickable(enabled = !isExporting, onClick = onSaveMeme),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Save",
+                        color = Color(0xFF140D0B),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(0.8f)
+                        .height(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x30FFFFFF))
+                        .clickable(enabled = !isExporting, onClick = onShareMore),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "More",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+            }
+        }
     }
 }
 

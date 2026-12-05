@@ -324,6 +324,40 @@ object SwaaraWrappedAggregator {
             topSong = topSong,
             topSongSharePct = topSongSharePct
         )
+        val funnyReport = computeFunnyReport(
+            isCommunity = false,
+            totalMinutes = totalMinutes,
+            uniqueSongsCount = rankedSongs.size,
+            totalPlaysCount = totalPlaysCount,
+            streakDays = streakDays,
+            peakHourLabel = peakHourLabel,
+            qualityPct = qualityPct,
+            topArtist = topArtist,
+            topSong = topSong
+        )
+        val sadReport = computeSadReport(
+            isCommunity = false,
+            totalMinutes = totalMinutes,
+            streakDays = streakDays,
+            peakHour24 = peakHour24,
+            peakHourLabel = peakHourLabel,
+            topArtist = topArtist,
+            topSong = topSong,
+            topSongSharePct = topSongSharePct
+        )
+        val memeTemplates = buildIndianMemeTemplates(
+            isCommunity = false,
+            year = targetYear,
+            totalMinutes = totalMinutes,
+            totalHours = totalHours,
+            uniqueSongsCount = rankedSongs.size,
+            totalPlaysCount = totalPlaysCount,
+            streakDays = streakDays,
+            peakHourLabel = peakHourLabel,
+            qualityPct = qualityPct,
+            topArtist = topArtist,
+            topSong = topSong
+        )
 
         return SwaaraWrappedSummary(
             timeframe = timeframe,
@@ -344,7 +378,10 @@ object SwaaraWrappedAggregator {
             topArtistFanBadge = topArtistFanBadge,
             hiResOrMaxPercentage = qualityPct,
             persona = persona,
-            roastReport = roastReport
+            roastReport = roastReport,
+            funnyReport = funnyReport,
+            sadReport = sadReport,
+            memeTemplates = memeTemplates
         )
     }
 
@@ -439,6 +476,40 @@ object SwaaraWrappedAggregator {
             topArtist = topArtists.firstOrNull(),
             topSong = songs.firstOrNull()
         )
+        val communityFunny = computeFunnyReport(
+            isCommunity = true,
+            totalMinutes = totalMinutes,
+            uniqueSongsCount = songs.size,
+            totalPlaysCount = totalPlays,
+            streakDays = maxCommunityStreak,
+            peakHourLabel = "9 PM",
+            qualityPct = 76,
+            topArtist = topArtists.firstOrNull(),
+            topSong = songs.firstOrNull()
+        )
+        val communitySad = computeSadReport(
+            isCommunity = true,
+            totalMinutes = totalMinutes,
+            streakDays = maxCommunityStreak,
+            peakHour24 = 23,
+            peakHourLabel = "9 PM",
+            topArtist = topArtists.firstOrNull(),
+            topSong = songs.firstOrNull(),
+            topSongSharePct = 24
+        )
+        val communityMemes = buildIndianMemeTemplates(
+            isCommunity = true,
+            year = year,
+            totalMinutes = totalMinutes,
+            totalHours = totalHours,
+            uniqueSongsCount = songs.size,
+            totalPlaysCount = totalPlays,
+            streakDays = maxCommunityStreak,
+            peakHourLabel = "9 PM",
+            qualityPct = 76,
+            topArtist = topArtists.firstOrNull(),
+            topSong = songs.firstOrNull()
+        )
 
         return SwaaraWrappedSummary(
             timeframe = WrappedTimeframe.COMMUNITY_GLOBAL,
@@ -459,7 +530,10 @@ object SwaaraWrappedAggregator {
             topArtistFanBadge = "Community #1",
             hiResOrMaxPercentage = 76,
             persona = persona,
-            roastReport = communityRoast
+            roastReport = communityRoast,
+            funnyReport = communityFunny,
+            sadReport = communitySad,
+            memeTemplates = communityMemes
         )
     }
 
@@ -784,6 +858,299 @@ object SwaaraWrappedAggregator {
                 verdict,
                 "$topArtistName practically owns A1 Swaara trending charts right now.",
                 "$totalPlays global streams proved nobody can resist '$topSongTitle'. Play a few tracks to unlock your personal roast!"
+            )
+        )
+    }
+
+    private fun computeFunnyReport(
+        isCommunity: Boolean,
+        totalMinutes: Long,
+        uniqueSongsCount: Int,
+        totalPlaysCount: Long,
+        streakDays: Int,
+        peakHourLabel: String,
+        qualityPct: Int,
+        topArtist: WrappedArtistStat?,
+        topSong: WrappedSongStat?
+    ): WrappedFunnyReport {
+        val topSongTitle = topSong?.title ?: "that one track"
+        val topArtistName = topArtist?.name ?: "your #1 artist"
+        val topPlays = topSong?.playCount ?: 1
+        val topArtistMins = ((topArtist?.playTimeMs ?: 60_000L) / 60_000L).coerceAtLeast(1L)
+        val chaiCups = (totalMinutes / 12).coerceAtLeast(1L)
+
+        val punchline = if (isCommunity) {
+            "Everyone on A1 Swaara collectively treated '$topSongTitle' like national anthem duty ($topPlays loops)."
+        } else {
+            "Your headphones clocked $totalMinutes mins—that's $chaiCups cutting chais of uninterrupted '$topArtistName' propaganda."
+        }
+
+        val awards = listOf(
+            WrappedFunnyAward(
+                tag = "REPLAY TAX",
+                awardTitle = "Repeat Button Needs Therapy",
+                subtitle = "'$topSongTitle' got hammered $topPlays times without calling a lawyer."
+            ),
+            WrappedFunnyAward(
+                tag = "SKIP DEBT",
+                awardTitle = "Paid PR Intern for $topArtistName",
+                subtitle = "$topArtistMins free promo mins logged. Still waiting for that VIP concert pass."
+            ),
+            WrappedFunnyAward(
+                tag = "$qualityPct% AUDIO SNOB",
+                awardTitle = "$chaiCups Chai-Sessions Certified",
+                subtitle = "$streakDays-day streak peaking around $peakHourLabel across $uniqueSongsCount tracks."
+            )
+        )
+
+        val altPunchlines = listOf(
+            punchline,
+            "$totalPlaysCount plays this season and your Skip button is filing for unemployment benefits.",
+            "Imagine paying concert tickets when you already streamed $topArtistName for $topArtistMins mins in pajamas."
+        )
+
+        return WrappedFunnyReport(
+            badgeLabel = if (isCommunity) "COMEDY CLUB · GLOBAL" else "SWAARA COMEDY AWARDS",
+            headline = "Zero Chill Soundcheck",
+            punchline = punchline,
+            awards = awards,
+            altPunchlines = altPunchlines
+        )
+    }
+
+    private fun computeSadReport(
+        isCommunity: Boolean,
+        totalMinutes: Long,
+        streakDays: Int,
+        peakHour24: Int,
+        peakHourLabel: String,
+        topArtist: WrappedArtistStat?,
+        topSong: WrappedSongStat?,
+        topSongSharePct: Int
+    ): WrappedSadReport {
+        val topSongTitle = topSong?.title ?: "Late Night Anthem"
+        val topArtistName = topArtist?.name ?: "Main Character Artist"
+        val isLateNight = peakHour24 >= 22 || peakHour24 <= 4
+        val sadScore = (
+            (if (isLateNight) 72 else 46) +
+                (topSongSharePct / 2) +
+                (streakDays.coerceAtMost(14))
+            ).coerceIn(38, 99)
+
+        val confession = if (isCommunity) {
+            "At $peakHourLabel, thousands opened A1 Swaara just to stare at the ceiling while '$topSongTitle' played."
+        } else if (isLateNight) {
+            "$peakHourLabel, ceiling fan on speed 3, and '$topSongTitle' hitting way harder than it had any right to."
+        } else {
+            "Acting totally fine in daylight while quietly clocking $totalMinutes mins of emotional damage to $topArtistName."
+        }
+
+        val altConfessions = listOf(
+            confession,
+            "\"One last song before sleep\" turned into $streakDays consecutive days of $topArtistName comfort therapy.",
+            "Skipped zero lyrics, skipped zero heartbreaks—'$topSongTitle' carried your entire emotional support budget."
+        )
+
+        return WrappedSadReport(
+            badgeLabel = "2 AM FEELS REPORT",
+            headline = if (isLateNight) "Main Character Tears" else "Quiet Spiral Hours",
+            confession = confession,
+            sadMeterPct = sadScore,
+            lateNightWindow = if (isLateNight) "$peakHourLabel • Certified Ceiling-Staring Window" else "$peakHourLabel • Undercover Overthinking",
+            comfortTrackTitle = topSongTitle,
+            comfortArtistName = topArtistName,
+            comfortTrackArtUrl = topSong?.thumbnailUrl,
+            altConfessions = altConfessions
+        )
+    }
+
+    private fun buildIndianMemeTemplates(
+        isCommunity: Boolean,
+        year: Int,
+        totalMinutes: Long,
+        totalHours: Int,
+        uniqueSongsCount: Int,
+        totalPlaysCount: Long,
+        streakDays: Int,
+        peakHourLabel: String,
+        qualityPct: Int,
+        topArtist: WrappedArtistStat?,
+        topSong: WrappedSongStat?
+    ): List<WrappedIndianMemeTemplate> {
+        val song = (topSong?.title ?: "Top Song").take(26)
+        val artist = (topArtist?.name ?: "Top Artist").take(24)
+        val songPlays = topSong?.playCount ?: 1
+        val artistMins = ((topArtist?.playTimeMs ?: 60_000L) / 60_000L).coerceAtLeast(1L)
+        val footerStat = if (isCommunity) "Global $year • A1 Swaara" else "$totalMinutes mins • $year Wrap"
+
+        return listOf(
+            WrappedIndianMemeTemplate(
+                id = "panchayat_bezzati",
+                title = "Gajab Bezzati Hai",
+                originShow = "Panchayat",
+                mood = WrappedMemeMood.ROAST,
+                drawableName = "meme_panchayat_bezzati",
+                topCaption = "Me calling my taste elite after playing '$song' $songPlays times straight",
+                bottomCaption = "Spotify & A1 Swaara Wrap ->",
+                altCaptions = listOf(
+                    "Me calling my taste elite after playing '$song' $songPlays times straight" to "Swaara Wrap · $footerStat",
+                    "Shuffle button watching me queue '$song' again at $peakHourLabel" to "$songPlays plays • zero variety",
+                    "$artist fans defending $artistMins mins of repeat loops" to "Every friend checking my Wrap"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "3idiots_kehna",
+                title = "Kahna Kya Chahte Ho",
+                originShow = "3 Idiots",
+                mood = WrappedMemeMood.ROAST,
+                drawableName = "meme_3idiots_kehna",
+                topCaption = "Played $uniqueSongsCount random songs from 5 genres before '$song' at $peakHourLabel",
+                bottomCaption = "Recommendation Algorithm:",
+                altCaptions = listOf(
+                    "Played $uniqueSongsCount random songs from 5 genres before '$song' at $peakHourLabel" to "Recommendation Engine:",
+                    "Going from romantic 90s to heartbreak to phonk in 8 minutes" to "Queue AI · $footerStat",
+                    "Trying to justify my $totalMinutes-minute Wrap aura to normal people" to "Nobody understands the vibe"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "mirzapur_munna",
+                title = "Bohut Takleef Hoti Hai",
+                originShow = "Mirzapur",
+                mood = WrappedMemeMood.ROAST,
+                drawableName = "meme_mirzapur_munna",
+                topCaption = "Did free PR for $artist for $artistMins mins ($qualityPct% lossless)",
+                bottomCaption = "And still got $0 royalty check:",
+                altCaptions = listOf(
+                    "Did free PR for $artist for $artistMins mins ($qualityPct% lossless)" to "Munna Bhaiya Mood · $footerStat",
+                    "Curating a $uniqueSongsCount-track masterpiece playlist nobody listens to" to "Main Character Pain",
+                    "Being top listener of '$song' with $songPlays plays and zero recognition" to "$streakDays-day dedication"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "tmkoc_soch",
+                title = "Jaisi Jiski Soch",
+                originShow = "TMKOC · Bagha",
+                mood = WrappedMemeMood.ROAST,
+                drawableName = "meme_tmkoc_soch",
+                topCaption = "Friends: \"Bro play something upbeat for the drive\"\nMe queuing '$song' again:",
+                bottomCaption = "My Wrap · $footerStat",
+                altCaptions = listOf(
+                    "Friends: \"Bro play something upbeat for the drive\"\nMe queuing '$song' again:" to "Bagha Logic · $footerStat",
+                    "People: 128kbps MP3 sounds fine\nMe flexing $qualityPct% Hi-Res clarity:" to "Audiophile Check",
+                    "Listening at $peakHourLabel instead of sleeping 8 hours" to "$streakDays-day streak"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "herapheri_daro",
+                title = "Bhagwan Se To Daro",
+                originShow = "Phir Hera Pheri",
+                mood = WrappedMemeMood.FUNNY,
+                drawableName = "meme_herapheri_daro",
+                topCaption = "Me pressing Repeat on '$song' for the ${songPlays}th time this season",
+                bottomCaption = "My Earphones at 20% Battery:",
+                altCaptions = listOf(
+                    "Me pressing Repeat on '$song' for the ${songPlays}th time this season" to "My Earphones · $footerStat",
+                    "Me promising \"Just one last song\" at $peakHourLabel" to "3 hours later still streaming $artist",
+                    "Me skipping 19 songs just to play '$song' again" to "$totalPlaysCount plays logged"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "panchayat_binod",
+                title = "Dekh Raha Hai Binod",
+                originShow = "Panchayat",
+                mood = WrappedMemeMood.FUNNY,
+                drawableName = "meme_panchayat_binod",
+                topCaption = "Dekh raha hai Binod, how \"$artist fan\" clocked $artistMins mins at $peakHourLabel",
+                bottomCaption = "Zero sleep, pure vibes · $footerStat",
+                altCaptions = listOf(
+                    "Dekh raha hai Binod, how this listener clocked $totalMinutes mins without touching grass" to "Pure vibes · $footerStat",
+                    "Dekh raha hai Binod, \"$song\" ko $songPlays baar bajake \"diverse taste\" bolte hai" to "Panchayat Audit",
+                    "Dekh raha hai Binod, $streakDays-day streak aur Skip button unemployed hai" to "Swaara Comedy Wrap"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "welcome_control",
+                title = "Control Uday, Control",
+                originShow = "Welcome · Uday Shetty",
+                mood = WrappedMemeMood.FUNNY,
+                drawableName = "meme_welcome_control",
+                topCaption = "Me: I'm going to explore new artists this month\nAlso me seeing '$song' in Queue:",
+                bottomCaption = "My Brain: \"Control Uday, Control!\"",
+                altCaptions = listOf(
+                    "Me: I'll explore new music\nAlso me seeing '$song' in Queue:" to "Control Uday, Control! ($songPlays loops)",
+                    "When '$song' drops at $peakHourLabel and I'm trying not to sing in public" to "Hold it together · $footerStat",
+                    "Trying not to start a Live Jam just to force friends to hear $artist" to "Welcome Energy"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "phirherapheri_paisa",
+                title = "Paisa Hi Paisa Hoga",
+                originShow = "Phir Hera Pheri",
+                mood = WrappedMemeMood.FUNNY,
+                drawableName = "meme_phirherapheri_paisa",
+                topCaption = "$artist checking their streaming stats after my $artistMins mins alone",
+                bottomCaption = "Single-handedly funding their next album:",
+                altCaptions = listOf(
+                    "$artist checking their streaming stats after my $artistMins mins alone" to "Raju Certified · $footerStat",
+                    "A1 Swaara counting my $totalPlaysCount streams across $uniqueSongsCount tracks" to "25 din mein streams double",
+                    "My Wrap dropping with $qualityPct% Hi-Res flex & $streakDays-day streak" to "Big Flex Mode"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "3idiots_abba",
+                title = "Abba Nahi Manenge",
+                originShow = "3 Idiots · Farhan",
+                mood = WrappedMemeMood.FUNNY,
+                drawableName = "meme_3idiots_abba",
+                topCaption = "Friends: Go to sleep, it's $peakHourLabel\nMe explaining my $totalHours-hour $artist marathon:",
+                bottomCaption = "My Sleep Schedule:",
+                altCaptions = listOf(
+                    "Friends: Go to sleep, it's $peakHourLabel\nMe explaining my $totalHours-hour $artist marathon:" to "Sleep Cycle · $footerStat",
+                    "Trying to convince everyone my '$song' loop was healthy" to "A1 Swaara Verdict",
+                    "\"Just 5 more minutes of music\" before exams/work" to "$totalMinutes mins later..."
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "masaan_dukh",
+                title = "Ye Dukh Kaahe Khatam",
+                originShow = "Masaan",
+                mood = WrappedMemeMood.SAD,
+                drawableName = "meme_masaan_dukh",
+                topCaption = "Clock strikes $peakHourLabel and '$song' auto-plays again",
+                bottomCaption = "My Heart · $streakDays-day loop:",
+                altCaptions = listOf(
+                    "Clock strikes $peakHourLabel and '$song' auto-plays again" to "2 AM Feels · $footerStat",
+                    "Spent $artistMins mins with $artist just staring at the ceiling fan" to "Pain + $qualityPct% Clarity",
+                    "Playlist said \"Chill Mix\" then threw '$song' at $peakHourLabel" to "Zero Mercy"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "adhm_chalta",
+                title = "Acha Chalta Hoon",
+                originShow = "Ae Dil Hai Mushkil",
+                mood = WrappedMemeMood.SAD,
+                drawableName = "meme_adhm_chalta",
+                topCaption = "Me to my productivity whenever '$song' by $artist plays:",
+                bottomCaption = "Main Character Exit · $footerStat",
+                altCaptions = listOf(
+                    "Me to my productivity whenever '$song' by $artist plays:" to "ADHM Mode · $footerStat",
+                    "Me to my normal sleep schedule during a $streakDays-day $artist streak:" to "Duaaon mein yaad rakhna",
+                    "Dramatic slow-motion walk home listening to '$song' ($songPlays loops)" to "Full Bollywood Delusion"
+                )
+            ),
+            WrappedIndianMemeTemplate(
+                id = "dil_se_bura",
+                title = "Dil Se Bura Lagta Hai",
+                originShow = "Viral Classic",
+                mood = WrappedMemeMood.SAD,
+                drawableName = "meme_dil_se_bura",
+                topCaption = "When A1 Swaara Wrap exposes my $totalMinutes mins of late-night overthinking to $artist:",
+                bottomCaption = "Chup kar yaar Wrap · $footerStat",
+                altCaptions = listOf(
+                    "When Wrap exposes my $totalMinutes mins of late-night overthinking to $artist:" to "Dil Se Bura · $footerStat",
+                    "Bro stop calling me out for playing '$song' $songPlays times at $peakHourLabel" to "Personal Attack Detected",
+                    "When the heartbreak track slaps hardest during a $streakDays-day streak" to "Too Real"
+                )
             )
         )
     }

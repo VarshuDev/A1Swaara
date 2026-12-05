@@ -276,7 +276,99 @@ fun SwaaraWrappedSlideBackground(
             }
 
             6 -> {
-                // Slide 6: Deep Plum + Drifting 3-Octave Aura Clouds + Twinkling Stars
+                // Slide 6: Royal Comic Purple + Pop Yellow Halftone Ribbons + Playful Stars
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFF1F0A3D), Color(0xFF340D6E), Color(0xFF150B2E)),
+                        start = Offset.Zero,
+                        end = Offset(w, h)
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x45FFE600), Color.Transparent),
+                        center = Offset(w * 0.85f, h * 0.2f),
+                        radius = w * 0.62f
+                    ),
+                    center = Offset(w * 0.85f, h * 0.2f),
+                    radius = w * 0.62f
+                )
+                drawWaveRibbon(h * 0.14f, 28.dp.toPx(), 0.015f, phase, Color(0xD9FFE600), 22.dp.toPx())
+                drawFilledWave(h * 0.82f, 24.dp.toPx(), 0.016f, -phase * 0.9f, Color(0x42FF4D79))
+                drawWaveRibbon(h * 0.89f, 20.dp.toPx(), 0.014f, phase * 1.1f, Color(0x8800F5D4), 16.dp.toPx())
+                for (s in sparks) {
+                    val pulse = 0.2f + 0.55f * abs(sin(phase * 1.2f + s.phase))
+                    drawCircle(
+                        color = if (s.speed > 1.5f) Color(0xFFFFE600).copy(alpha = pulse) else Color(0xFFFF4D79).copy(alpha = pulse),
+                        radius = (s.radiusDp * 1.15f).dp.toPx(),
+                        center = Offset(s.xFraction * w, ((s.yFraction + phase / (4f * PI.toFloat())) % 1f) * h)
+                    )
+                }
+            }
+
+            7 -> {
+                // Slide 7: Midnight Rain & Window Bokeh (Sad Boi Hours)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF070C1E), Color(0xFF0F1A36), Color(0xFF17112B))
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x485E8BFF), Color.Transparent),
+                        center = Offset(w * 0.25f, h * 0.30f),
+                        radius = w * 0.68f
+                    ),
+                    center = Offset(w * 0.25f, h * 0.30f),
+                    radius = w * 0.68f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x3D9D6BFF), Color.Transparent),
+                        center = Offset(w * 0.82f, h * 0.72f),
+                        radius = w * 0.62f
+                    ),
+                    center = Offset(w * 0.82f, h * 0.72f),
+                    radius = w * 0.62f
+                )
+                val rainNorm = (phase / (2f * PI.toFloat())) * 1.6f
+                for (i in 0 until 22) {
+                    val rx = ((i * 71) % 100) / 100f * w
+                    val ry = ((((i * 37) % 100) / 100f + rainNorm) % 1f) * h
+                    val rLen = (18f + (i % 4) * 10f).dp.toPx()
+                    drawLine(
+                        color = Color(0x36A8C5FF),
+                        start = Offset(rx, ry),
+                        end = Offset(rx - 6.dp.toPx(), ry + rLen),
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+
+            8 -> {
+                // Slide 8: Desi Cinema Spotlight Backdrop (Indian Meme Templates)
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFF140D0B), Color(0xFF161221), Color(0xFF0A0A10)),
+                        start = Offset.Zero,
+                        end = Offset(w, h)
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x40FFD166), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.36f),
+                        radius = w * 0.75f
+                    ),
+                    center = Offset(w * 0.5f, h * 0.36f),
+                    radius = w * 0.75f
+                )
+                drawWaveRibbon(h * 0.90f, 18.dp.toPx(), 0.013f, phase * 0.7f, Color(0x3DFF9F1C), 24.dp.toPx())
+            }
+
+            9 -> {
+                // Slide 9: Deep Plum + Drifting 3-Octave Aura Clouds + Twinkling Stars
                 drawRect(Color(0xFF0F081E))
 
                 val c1 = Offset(w * (0.30f + 0.12f * sin(phase)), h * (0.28f + 0.08f * cos(phase)))

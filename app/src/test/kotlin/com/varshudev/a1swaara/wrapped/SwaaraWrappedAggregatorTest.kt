@@ -129,4 +129,50 @@ class SwaaraWrappedAggregatorTest {
         assertTrue(summary.roastReport.obsessionScorePct in 18..99)
         assertTrue(summary.roastReport.verdict.contains("Track 1"))
     }
+
+    @Test
+    fun populatesFunnySadAndCollectedIndianMemeTemplatesAcrossMoods() {
+        val song = Song("s1", "Kesariya", "Arijit Singh", "4:28", "https://img/k.jpg", totalPlayTimeMs = 1_200_000L)
+        val ts = Calendar.getInstance(utc).apply {
+            set(2026, Calendar.DECEMBER, 4, 23, 30, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val events = listOf(EventWithSong(Event(1, "s1", ts, 1_200_000L), song))
+        val joined = listOf(SongArtistJoined("s1", "art_a", "Arijit Singh", "https://art/a.jpg"))
+
+        val personal = SwaaraWrappedAggregator.aggregatePersonal(
+            timeframe = WrappedTimeframe.CURRENT_YEAR,
+            targetYear = 2026,
+            listenerName = "Varshu",
+            listenerAvatarUrl = null,
+            playedSongs = listOf(song),
+            events = events,
+            songArtists = joined,
+            formats = listOf(Format("s1", codec = "flac", bitrate = 1411, sampleRate = 48000)),
+            userStats = UserListeningStats(totalHours = 0.4, totalTracks = 1, streakDays = 5),
+            timeZone = utc
+        )
+
+        assertTrue(personal.funnyReport.awards.size == 3)
+        assertTrue(personal.funnyReport.altPunchlines.size == 3)
+        assertTrue(personal.sadReport.sadMeterPct in 38..99)
+        assertEquals("Kesariya", personal.sadReport.comfortTrackTitle)
+        assertEquals(12, personal.memeTemplates.size)
+        assertTrue(personal.memeTemplates.any { it.mood == WrappedMemeMood.ROAST })
+        assertTrue(personal.memeTemplates.any { it.mood == WrappedMemeMood.FUNNY })
+        assertTrue(personal.memeTemplates.any { it.mood == WrappedMemeMood.SAD })
+        assertTrue(personal.memeTemplates.all { it.topCaption.isNotBlank() && it.altCaptions.size == 3 })
+        assertTrue(personal.memeTemplates.any { it.topCaption.contains("Kesariya") })
+
+        val community = SwaaraWrappedAggregator.aggregateCommunity(
+            year = 2026,
+            listenerName = "Guest",
+            listenerAvatarUrl = null,
+            hasPersonalHistory = false,
+            trendingSongs = listOf(TrendingSong("s1", "Kesariya", "Arijit Singh", null, playCount = 42L, rank = 1)),
+            globalLeaders = emptyList()
+        )
+        assertEquals(12, community.memeTemplates.size)
+        assertTrue(community.sadReport.confession.contains("Kesariya"))
+    }
 }
