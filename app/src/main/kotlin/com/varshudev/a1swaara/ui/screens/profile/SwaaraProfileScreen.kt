@@ -433,6 +433,7 @@ fun SwaaraProfileScreen(
 
                         // Display Name with Edit Button
                         Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -440,13 +441,17 @@ fun SwaaraProfileScreen(
                                 text = displayName,
                                 color = SwaaraColors.PrimaryText,
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(28.dp)
                                     .clip(CircleShape)
+                                    .background(SwaaraColors.DeepSurface)
                                     .clickable {
                                         editNameInput = displayName
                                         showEditNameDialog = true
@@ -454,7 +459,7 @@ fun SwaaraProfileScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.search),
+                                    painter = painterResource(id = R.drawable.pencil),
                                     contentDescription = "Edit Name",
                                     tint = SwaaraColors.SecondaryText,
                                     modifier = Modifier.size(13.dp)

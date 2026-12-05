@@ -44,6 +44,11 @@
         </intent>
 
         <intent>
+            <action android:name="com.instagram.share.ADD_TO_STORY" />
+            <data android:mimeType="video/*" />
+        </intent>
+
+        <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
 

@@ -137,6 +137,12 @@ enum class WrappedMemeCardStyle(val label: String) {
     CINEMA_DARK("Cinema")
 }
 
+enum class WrappedMemeSourceMode {
+    TEMPLATE,
+    CURRENT_COVER,
+    CUSTOM_PHOTO
+}
+
 @Immutable
 data class WrappedFunnyAward(
     val tag: String,

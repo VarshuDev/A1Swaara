@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -142,6 +143,8 @@ fun SwaaraAppShell() {
         ProvideRootRouter {
             val rootRouter = LocalRouteHandler.current
             val hasActiveRoute = rootRouter?.current?.child != null
+            val isFullScreenWrapped = rootRouter?.current?.child == wrappedRoute
+            val isFullScreenWrappedState by rememberUpdatedState(isFullScreenWrapped)
 
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
             val tabHistory = remember { mutableStateListOf(0) }
@@ -192,7 +195,11 @@ fun SwaaraAppShell() {
                 val listener = object : Player.Listener {
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         currentMediaItem = mediaItem
-                        if (mediaItem != null && mediaItem.mediaMetadata.extras?.songBundle?.isFromPersistentQueue != true) {
+                        if (
+                            mediaItem != null &&
+                            mediaItem.mediaMetadata.extras?.songBundle?.isFromPersistentQueue != true &&
+                            !isFullScreenWrappedState
+                        ) {
                             isNowPlayingOpen = true
                         }
                     }
@@ -369,7 +376,7 @@ fun SwaaraAppShell() {
 
                 // Non-blocking Crash Recovery Banner when previous session ended unexpectedly
                 AnimatedVisibility(
-                    visible = pendingCrashSummary != null && !isNowPlayingOpen,
+                    visible = pendingCrashSummary != null && !isNowPlayingOpen && !isFullScreenWrapped,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
@@ -434,7 +441,8 @@ fun SwaaraAppShell() {
                     }
                 }
 
-                // Floating Mini-Player & Bottom Navigation Bar (persists on tabs & detail screens)
+                // Floating Mini-Player & Bottom Navigation Bar (hidden during immersive full-screen Swaara Wrap)
+                if (!isFullScreenWrapped) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -489,6 +497,7 @@ fun SwaaraAppShell() {
                             }
                         }
                     )
+                }
                 }
 
                 // Interactive Spring-Driven Now Playing Sheet

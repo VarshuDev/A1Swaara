@@ -63,7 +63,7 @@ object SwaaraStoryExporter {
         }
     }
 
-    /** Loads artwork bitmap asynchronously from URL or cache with software config */
+    /** Loads artwork bitmap asynchronously from URL, content URI, or cache with software config */
     suspend fun loadArtworkBitmap(context: Context, artworkUrl: String?): Bitmap? = withContext(Dispatchers.IO) {
         if (artworkUrl.isNullOrBlank()) return@withContext null
         try {
@@ -78,7 +78,19 @@ object SwaaraStoryExporter {
                 return@withContext ensureSoftwareBitmap(bmp)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Coil failed to load artwork, trying direct connection", e)
+            Log.e(TAG, "Coil failed to load artwork, trying fallback", e)
+        }
+
+        if (artworkUrl.startsWith("content://") || artworkUrl.startsWith("file://")) {
+            try {
+                context.contentResolver.openInputStream(android.net.Uri.parse(artworkUrl))?.use { input ->
+                    val bmp = BitmapFactory.decodeStream(input)
+                    if (bmp != null) return@withContext ensureSoftwareBitmap(bmp)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "ContentResolver failed to load image URI", e)
+            }
+            return@withContext null
         }
 
         try {
@@ -338,40 +350,43 @@ object SwaaraStoryExporter {
         }
     }
 
-    /**
-     * Generates a real native MP4 Story Video with 100% crash-proof byte-buffer YUV codec,
-     * zero-allocation frame loop, preloaded artwork, and optional audio track muxing.
-     */
-    suspend fun generateStoryVideo(
+    /** Encodes any 720x1280 backdrop bitmap + animated spectrum bars + optional cached AAC audio into an MP4 Reel. */
+    private suspend fun encodeBitmapToMp4Reel(
         context: Context,
-        title: String,
-        artist: String,
-        artworkUrl: String?,
-        durationSeconds: Int = 15,
+        baseBitmap: Bitmap,
+        filePrefix: String,
+        durationSeconds: Int = 7,
         snippetStartSec: Float = 0f,
         videoId: String? = null,
+        eqColorInt: Int = 0xFF20CFFF.toInt(),
+        eqCenterYFraction: Float = 0.83f,
+        eqAmplitudeScale: Float = 1.0f,
         onProgress: (Int) -> Unit = {}
     ): File? = withContext(Dispatchers.IO) {
         val width = 720
         val height = 1280
         val fps = 15
-        val totalFrames = durationSeconds * fps
-        val bitRate = 2000000 // 2.0 Mbps
+        val totalFrames = (durationSeconds * fps).coerceAtLeast(30)
+        val bitRate = 2_200_000
         val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
-        val outputFile = File(cachePath, "swaara_story_${System.currentTimeMillis()}.mp4")
+        val outputFile = File(cachePath, "${filePrefix}_${System.currentTimeMillis()}.mp4")
 
         var encoder: MediaCodec? = null
         var muxer: MediaMuxer? = null
         var extractor: MediaExtractor? = null
-        var baseBitmap: Bitmap? = null
+        var scaledBase: Bitmap? = null
         var frameBitmap: Bitmap? = null
         val trackIndices = TrackIndices()
         val bufferInfo = MediaCodec.BufferInfo()
 
         try {
-            onProgress(5)
+            onProgress(10)
+            scaledBase = if (baseBitmap.width == width && baseBitmap.height == height) {
+                ensureSoftwareBitmap(baseBitmap)
+            } else {
+                Bitmap.createScaledBitmap(ensureSoftwareBitmap(baseBitmap), width, height, true)
+            }
 
-            // Step 1: Check if audio exists in cache and can be muxed (AAC)
             if (!videoId.isNullOrBlank()) {
                 try {
                     val cache = PlayerService.sharedCache(context)
@@ -402,7 +417,154 @@ object SwaaraStoryExporter {
                 }
             }
 
-            // Step 2: Pre-render the static background card ONCE
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+                setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+                setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+
+            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            encoder.start()
+
+            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+
+            frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val frameCanvas = Canvas(frameBitmap)
+
+            val eqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = 9f
+                color = eqColorInt
+            }
+            val barCount = 11
+            val startX = width / 2f - ((barCount - 1) * 26f) / 2f
+            val baseHeights = floatArrayOf(22f, 48f, 34f, 70f, 44f, 84f, 46f, 64f, 30f, 52f, 22f)
+            val eqCenterY = height * eqCenterYFraction
+
+            val argbPixels = IntArray(width * height)
+            val yuvBytes = ByteArray(width * height * 3 / 2)
+
+            for (frame in 0 until totalFrames) {
+                frameCanvas.drawBitmap(scaledBase, 0f, 0f, null)
+
+                for (idx in 0 until barCount) {
+                    val phase = (frame * 0.25f + idx * 0.5f)
+                    val scale = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(phase.toDouble()))).toFloat()
+                    val barH = baseHeights[idx] * scale * eqAmplitudeScale
+                    val x = startX + (idx * 26f)
+                    frameCanvas.drawLine(x, eqCenterY - barH / 2f, x, eqCenterY + barH / 2f, eqPaint)
+                }
+
+                frameBitmap.getPixels(argbPixels, 0, width, 0, 0, width, height)
+                encodeYUV420SP(yuvBytes, argbPixels, width, height)
+
+                val isLastFrame = (frame == totalFrames - 1)
+                val pts = frame * 1_000_000L / fps
+
+                var queued = false
+                var retryCount = 0
+                while (!queued && retryCount < 50) {
+                    val inputBufferIndex = encoder.dequeueInputBuffer(5000)
+                    if (inputBufferIndex >= 0) {
+                        val inputBuffer = encoder.getInputBuffer(inputBufferIndex)
+                        inputBuffer?.clear()
+                        inputBuffer?.put(yuvBytes)
+                        val flags = if (isLastFrame) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0
+                        encoder.queueInputBuffer(inputBufferIndex, 0, yuvBytes.size, pts, flags)
+                        queued = true
+                    } else {
+                        drainEncoder(encoder, muxer, bufferInfo, trackIndices, false)
+                        retryCount++
+                    }
+                }
+
+                drainEncoder(encoder, muxer, bufferInfo, trackIndices, false)
+
+                if (frame % (fps / 2).coerceAtLeast(1) == 0 || isLastFrame) {
+                    val percent = 15 + ((frame.toFloat() / totalFrames) * 75).toInt()
+                    onProgress(percent.coerceAtMost(90))
+                }
+            }
+
+            drainEncoder(encoder, muxer, bufferInfo, trackIndices, true)
+
+            if (extractor != null && trackIndices.audioTrackIndex >= 0 && trackIndices.muxerStarted) {
+                onProgress(92)
+                try {
+                    val startUs = (snippetStartSec * 1_000_000L).toLong()
+                    val endUs = ((snippetStartSec + durationSeconds) * 1_000_000L).toLong()
+                    extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                    val audioBuffer = ByteBuffer.allocate(64 * 1024)
+                    val audioBufferInfo = MediaCodec.BufferInfo()
+                    var baseAudioPts = -1L
+
+                    while (true) {
+                        val sampleSize = extractor.readSampleData(audioBuffer, 0)
+                        if (sampleSize < 0) break
+                        val sampleTime = extractor.sampleTime
+                        if (sampleTime > endUs) break
+                        if (sampleTime >= startUs) {
+                            if (baseAudioPts < 0) baseAudioPts = sampleTime
+                            audioBufferInfo.offset = 0
+                            audioBufferInfo.size = sampleSize
+                            audioBufferInfo.presentationTimeUs = (sampleTime - baseAudioPts).coerceAtLeast(0L)
+                            audioBufferInfo.flags = extractor.sampleFlags
+                            muxer.writeSampleData(trackIndices.audioTrackIndex, audioBuffer, audioBufferInfo)
+                        }
+                        if (!extractor.advance()) break
+                    }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Audio sample muxing exception: ${e.message}", e)
+                }
+            }
+
+            onProgress(100)
+            return@withContext outputFile
+        } catch (e: Throwable) {
+            Log.e(TAG, "MediaCodec video generation failed", e)
+            return@withContext null
+        } finally {
+            try {
+                if (trackIndices.muxerStarted && muxer != null) {
+                    muxer.stop()
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "MediaMuxer stop failed: ${e.message}")
+            }
+            try { muxer?.release() } catch (_: Throwable) {}
+            try { encoder?.stop() } catch (_: Throwable) {}
+            try { encoder?.release() } catch (_: Throwable) {}
+            try { extractor?.release() } catch (_: Throwable) {}
+            try {
+                if (scaledBase != null && scaledBase !== baseBitmap && !scaledBase.isRecycled) {
+                    scaledBase.recycle()
+                }
+            } catch (_: Throwable) {}
+            try { frameBitmap?.recycle() } catch (_: Throwable) {}
+        }
+    }
+
+    /**
+     * Generates a real native MP4 Story Video with 100% crash-proof byte-buffer YUV codec,
+     * preloaded artwork, and optional audio track muxing.
+     */
+    suspend fun generateStoryVideo(
+        context: Context,
+        title: String,
+        artist: String,
+        artworkUrl: String?,
+        durationSeconds: Int = 15,
+        snippetStartSec: Float = 0f,
+        videoId: String? = null,
+        onProgress: (Int) -> Unit = {}
+    ): File? = withContext(Dispatchers.IO) {
+        val width = 720
+        val height = 1280
+        var baseBitmap: Bitmap? = null
+        try {
+            onProgress(5)
             baseBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val baseCanvas = Canvas(baseBitmap)
 
@@ -496,134 +658,20 @@ object SwaaraStoryExporter {
             }
             baseCanvas.drawText("Listen in Ultra HQ (320 kbps) on A1 Swaara", width / 2f, height - 90f, footerPaint)
 
-            onProgress(15)
-
-            // Step 3: Initialize Video Encoder & Muxer
-            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
-                setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
-                setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            }
-
-            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            encoder.start()
-
-            muxer = MediaMuxer(outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-
-            frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val frameCanvas = Canvas(frameBitmap)
-
-            val eqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                strokeCap = Paint.Cap.ROUND
-                strokeWidth = 10f
-                color = 0xFF20CFFF.toInt()
-            }
-            val barCount = 11
-            val startX = width / 2f - (barCount * 28f) / 2f
-            val baseHeights = floatArrayOf(25f, 55f, 38f, 80f, 48f, 95f, 52f, 70f, 32f, 60f, 25f)
-            val eqCenterY = height * 0.83f
-
-            val argbPixels = IntArray(width * height)
-            val yuvBytes = ByteArray(width * height * 3 / 2)
-
-            // Step 4: Zero-allocation frame loop
-            for (frame in 0 until totalFrames) {
-                frameCanvas.drawBitmap(baseBitmap, 0f, 0f, null)
-
-                for (idx in 0 until barCount) {
-                    val phase = (frame * 0.25f + idx * 0.5f)
-                    val scale = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(phase.toDouble()))).toFloat()
-                    val barH = baseHeights[idx] * scale
-                    val x = startX + (idx * 28f)
-                    frameCanvas.drawLine(x, eqCenterY - barH / 2f, x, eqCenterY + barH / 2f, eqPaint)
-                }
-
-                frameBitmap.getPixels(argbPixels, 0, width, 0, 0, width, height)
-                encodeYUV420SP(yuvBytes, argbPixels, width, height)
-
-                val isLastFrame = (frame == totalFrames - 1)
-                val pts = frame * 1_000_000L / fps
-
-                var queued = false
-                var retryCount = 0
-                while (!queued && retryCount < 50) {
-                    val inputBufferIndex = encoder.dequeueInputBuffer(5000)
-                    if (inputBufferIndex >= 0) {
-                        val inputBuffer = encoder.getInputBuffer(inputBufferIndex)
-                        inputBuffer?.clear()
-                        inputBuffer?.put(yuvBytes)
-                        val flags = if (isLastFrame) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0
-                        encoder.queueInputBuffer(inputBufferIndex, 0, yuvBytes.size, pts, flags)
-                        queued = true
-                    } else {
-                        drainEncoder(encoder, muxer, bufferInfo, trackIndices, false)
-                        retryCount++
-                    }
-                }
-
-                drainEncoder(encoder, muxer, bufferInfo, trackIndices, false)
-
-                if (frame % (fps / 2) == 0 || isLastFrame) {
-                    val percent = 15 + ((frame.toFloat() / totalFrames) * 75).toInt()
-                    onProgress(percent.coerceAtMost(90))
-                }
-            }
-
-            // Flush remaining video output buffers
-            drainEncoder(encoder, muxer, bufferInfo, trackIndices, true)
-
-            // Step 5: Mux audio track if available
-            if (extractor != null && trackIndices.audioTrackIndex >= 0 && trackIndices.muxerStarted) {
-                onProgress(92)
-                try {
-                    val startUs = (snippetStartSec * 1_000_000L).toLong()
-                    val endUs = ((snippetStartSec + durationSeconds) * 1_000_000L).toLong()
-                    extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                    val audioBuffer = ByteBuffer.allocate(64 * 1024)
-                    val audioBufferInfo = MediaCodec.BufferInfo()
-                    var baseAudioPts = -1L
-
-                    while (true) {
-                        val sampleSize = extractor.readSampleData(audioBuffer, 0)
-                        if (sampleSize < 0) break
-                        val sampleTime = extractor.sampleTime
-                        if (sampleTime > endUs) break
-                        if (sampleTime >= startUs) {
-                            if (baseAudioPts < 0) baseAudioPts = sampleTime
-                            audioBufferInfo.offset = 0
-                            audioBufferInfo.size = sampleSize
-                            audioBufferInfo.presentationTimeUs = (sampleTime - baseAudioPts).coerceAtLeast(0L)
-                            audioBufferInfo.flags = extractor.sampleFlags
-                            muxer.writeSampleData(trackIndices.audioTrackIndex, audioBuffer, audioBufferInfo)
-                        }
-                        if (!extractor.advance()) break
-                    }
-                } catch (e: Throwable) {
-                    Log.w(TAG, "Audio sample muxing exception: ${e.message}", e)
-                }
-            }
-
-            onProgress(100)
-            return@withContext outputFile
-        } catch (e: Throwable) {
-            Log.e(TAG, "MediaCodec video generation failed", e)
-            return@withContext null
+            return@withContext encodeBitmapToMp4Reel(
+                context = context,
+                baseBitmap = baseBitmap,
+                filePrefix = "swaara_story",
+                durationSeconds = durationSeconds,
+                snippetStartSec = snippetStartSec,
+                videoId = videoId,
+                eqColorInt = 0xFF20CFFF.toInt(),
+                eqCenterYFraction = 0.83f,
+                eqAmplitudeScale = 1.0f,
+                onProgress = onProgress
+            )
         } finally {
-            try {
-                if (trackIndices.muxerStarted && muxer != null) {
-                    muxer.stop()
-                }
-            } catch (e: Throwable) {
-                Log.w(TAG, "MediaMuxer stop failed: ${e.message}")
-            }
-            try { muxer?.release() } catch (_: Throwable) {}
-            try { encoder?.stop() } catch (_: Throwable) {}
-            try { encoder?.release() } catch (_: Throwable) {}
-            try { extractor?.release() } catch (_: Throwable) {}
             try { baseBitmap?.recycle() } catch (_: Throwable) {}
-            try { frameBitmap?.recycle() } catch (_: Throwable) {}
         }
     }
 
@@ -1129,26 +1177,20 @@ object SwaaraStoryExporter {
         return out
     }
 
-    private suspend fun shareWrapBitmapToInstagram(
+    private suspend fun dispatchWrapMediaToInstagram(
         context: Context,
-        bitmap: Bitmap,
+        file: File,
+        mimeType: String,
         summary: SwaaraWrappedSummary,
         edition: WrappedPosterEdition
     ) {
-        val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
-        val file = File(cachePath, "swaara_wrap_ig_${System.currentTimeMillis()}.png")
-        FileOutputStream(file).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        }
-        bitmap.recycle()
-
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         val topHex = String.format("#%06X", 0xFFFFFF and edition.bgTopHex.toInt())
         val bottomHex = String.format("#%06X", 0xFFFFFF and edition.bgBottomHex.toInt())
 
         val storyIntent = Intent(ACTION_INSTAGRAM_STORY).apply {
             setPackage(INSTAGRAM_PACKAGE)
-            setDataAndType(uri, "image/png")
+            setDataAndType(uri, mimeType)
             clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
             putExtra("source_application", context.packageName)
             putExtra("content_url", "https://swaara.devs.li")
@@ -1168,11 +1210,10 @@ object SwaaraStoryExporter {
             return
         }
 
-        // Fallback 1: Direct share into Instagram (Feed / DM / Reels picker) if installed
         if (isInstagramInstalled(context)) {
             val directInstagram = Intent(Intent.ACTION_SEND).apply {
                 setPackage(INSTAGRAM_PACKAGE)
-                type = "image/png"
+                type = mimeType
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
                 clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
@@ -1186,9 +1227,8 @@ object SwaaraStoryExporter {
             }
         }
 
-        // Fallback 2: Standard Android share sheet
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
+            type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TEXT, buildWrapShareText(summary))
             clipData = android.content.ClipData.newRawUri("Swaara Wrap", uri)
@@ -1200,6 +1240,63 @@ object SwaaraStoryExporter {
         withContext(Dispatchers.Main) {
             context.toast("Instagram not found — opening share sheet")
             context.startActivity(chooser)
+        }
+    }
+
+    private suspend fun shareWrapBitmapToInstagram(
+        context: Context,
+        bitmap: Bitmap,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition
+    ) {
+        val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
+        val file = File(cachePath, "swaara_wrap_ig_${System.currentTimeMillis()}.png")
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+        dispatchWrapMediaToInstagram(context, file, "image/png", summary, edition)
+    }
+
+    /** Shares the 1080x1920 Swaara Wrap Poster as an animated 7s MP4 Reel with audio snippet (falls back to PNG). */
+    suspend fun shareWrappedReelToInstagram(
+        context: Context,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition,
+        preferredAudioVideoId: String? = null
+    ) = withContext(Dispatchers.IO) {
+        var posterBmp: Bitmap? = null
+        try {
+            posterBmp = createWrappedPosterBitmap(context, summary, edition)
+            val audioId = preferredAudioVideoId ?: summary.topSongs.firstOrNull()?.songId
+            val reelFile = encodeBitmapToMp4Reel(
+                context = context,
+                baseBitmap = posterBmp,
+                filePrefix = "swaara_wrap_reel",
+                durationSeconds = 7,
+                videoId = audioId,
+                eqColorInt = edition.chipBgHex.toInt(),
+                eqCenterYFraction = 0.91f,
+                eqAmplitudeScale = 0.55f
+            )
+            if (reelFile != null && reelFile.exists()) {
+                posterBmp.recycle()
+                posterBmp = null
+                dispatchWrapMediaToInstagram(context, reelFile, "video/mp4", summary, edition)
+                return@withContext
+            }
+            // Fallback to PNG if encoder unavailable on OEM device
+            shareWrapBitmapToInstagram(context, posterBmp, summary, edition)
+            posterBmp = null
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share Wrap video reel", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to export Wrap reel: ${e.localizedMessage}")
+            }
+        } finally {
+            try {
+                if (posterBmp != null && !posterBmp.isRecycled) posterBmp.recycle()
+            } catch (_: Throwable) {}
         }
     }
 
@@ -1256,14 +1353,16 @@ object SwaaraStoryExporter {
         else -> R.drawable.meme_panchayat_bezzati
     }
 
-    /** Generates a 1080x1920 Desi Meme Wrap poster PNG ready for Instagram Stories or Gallery. */
+    /** Generates a 1080x1920 Desi Meme Wrap poster PNG (supports bundled templates, custom photo URIs & track covers). */
     suspend fun createIndianMemeCardBitmap(
         context: Context,
         template: WrappedIndianMemeTemplate,
         topCaption: String,
         bottomCaption: String,
         summary: SwaaraWrappedSummary,
-        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH,
+        customImageModel: String? = null,
+        originLabelOverride: String? = null
     ): Bitmap = withContext(Dispatchers.IO) {
         val width = 1080
         val height = 1920
@@ -1322,7 +1421,13 @@ object SwaaraStoryExporter {
             .setLineSpacing(6f, 1.0f)
             .build()
 
-        val rawMemeBmp = BitmapFactory.decodeResource(context.resources, resolveMemeDrawableRes(template.drawableName))
+        val rawMemeBmp = if (!customImageModel.isNullOrBlank()) {
+            loadArtworkBitmap(context, customImageModel)
+                ?: BitmapFactory.decodeResource(context.resources, resolveMemeDrawableRes(template.drawableName))
+        } else {
+            BitmapFactory.decodeResource(context.resources, resolveMemeDrawableRes(template.drawableName))
+        }
+        val effectiveOrigin = originLabelOverride?.takeIf { it.isNotBlank() } ?: template.originShow
         val memeW = rawMemeBmp?.width?.toFloat()?.coerceAtLeast(1f) ?: 720f
         val memeH = rawMemeBmp?.height?.toFloat()?.coerceAtLeast(1f) ?: 405f
         val boxW = cardW - 44f
@@ -1428,7 +1533,7 @@ object SwaaraStoryExporter {
                     textSize = 30f
                     typeface = Typeface.DEFAULT_BOLD
                 })
-                canvas.drawText("${template.originShow}  •  ${summary.totalMinutes} mins", cardLeft + textPad + 86f, cardTop + 92f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                canvas.drawText("$effectiveOrigin  •  ${summary.totalMinutes} mins", cardLeft + textPad + 86f, cardTop + 92f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = 0xFF6A6A7A.toInt()
                     textSize = 24f
                     typeface = Typeface.DEFAULT_BOLD
@@ -1450,7 +1555,7 @@ object SwaaraStoryExporter {
                     typeface = Typeface.DEFAULT_BOLD
                     textAlign = Paint.Align.CENTER
                 })
-                canvas.drawText(template.originShow, cardRight - textPad, cardTop + 62f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                canvas.drawText(effectiveOrigin, cardRight - textPad, cardTop + 62f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = 0xB8FFFFFF.toInt()
                     textSize = 26f
                     typeface = Typeface.DEFAULT_BOLD
@@ -1500,7 +1605,8 @@ object SwaaraStoryExporter {
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("${template.title} (${template.originShow})", width / 2f, cardRect.bottom + 76f, originPaint)
+        val originLabel = if (!originLabelOverride.isNullOrBlank()) effectiveOrigin else "${template.title} (${template.originShow})"
+        canvas.drawText(originLabel, width / 2f, cardRect.bottom + 76f, originPaint)
 
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFDADAE6.toInt()
@@ -1598,10 +1704,21 @@ object SwaaraStoryExporter {
         bottomCaption: String,
         summary: SwaaraWrappedSummary,
         edition: WrappedPosterEdition,
-        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH,
+        customImageModel: String? = null,
+        originLabelOverride: String? = null
     ) = withContext(Dispatchers.IO) {
         try {
-            val bitmap = createIndianMemeCardBitmap(context, template, topCaption, bottomCaption, summary, cardStyle)
+            val bitmap = createIndianMemeCardBitmap(
+                context = context,
+                template = template,
+                topCaption = topCaption,
+                bottomCaption = bottomCaption,
+                summary = summary,
+                cardStyle = cardStyle,
+                customImageModel = customImageModel,
+                originLabelOverride = originLabelOverride
+            )
             shareWrapBitmapToInstagram(context, bitmap, summary, edition)
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to share Indian meme to Instagram", e)
@@ -1611,16 +1728,89 @@ object SwaaraStoryExporter {
         }
     }
 
+    /** Shares any Desi Meme Card as a 7s MP4 Video Reel with cached audio snippet to Instagram Stories/Reels. */
+    suspend fun shareIndianMemeReelToInstagram(
+        context: Context,
+        template: WrappedIndianMemeTemplate,
+        topCaption: String,
+        bottomCaption: String,
+        summary: SwaaraWrappedSummary,
+        edition: WrappedPosterEdition,
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH,
+        customImageModel: String? = null,
+        originLabelOverride: String? = null,
+        preferredAudioVideoId: String? = null
+    ) = withContext(Dispatchers.IO) {
+        var cardBmp: Bitmap? = null
+        try {
+            cardBmp = createIndianMemeCardBitmap(
+                context = context,
+                template = template,
+                topCaption = topCaption,
+                bottomCaption = bottomCaption,
+                summary = summary,
+                cardStyle = cardStyle,
+                customImageModel = customImageModel,
+                originLabelOverride = originLabelOverride
+            )
+            val eqTint = when (template.mood) {
+                WrappedMemeMood.ROAST -> 0xFFFF3B6B.toInt()
+                WrappedMemeMood.FUNNY -> 0xFFFFD60A.toInt()
+                WrappedMemeMood.SAD -> 0xFF74A4FF.toInt()
+                WrappedMemeMood.ALL -> 0xFFD6FF38.toInt()
+            }
+            val audioId = preferredAudioVideoId ?: summary.topSongs.firstOrNull()?.songId
+            val reelFile = encodeBitmapToMp4Reel(
+                context = context,
+                baseBitmap = cardBmp,
+                filePrefix = "swaara_meme_reel",
+                durationSeconds = 7,
+                videoId = audioId,
+                eqColorInt = eqTint,
+                eqCenterYFraction = 0.905f,
+                eqAmplitudeScale = 0.55f
+            )
+            if (reelFile != null && reelFile.exists()) {
+                cardBmp.recycle()
+                cardBmp = null
+                dispatchWrapMediaToInstagram(context, reelFile, "video/mp4", summary, edition)
+                return@withContext
+            }
+            shareWrapBitmapToInstagram(context, cardBmp, summary, edition)
+            cardBmp = null
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to share meme reel", e)
+            withContext(Dispatchers.Main) {
+                context.toast("Failed to export meme reel: ${e.localizedMessage}")
+            }
+        } finally {
+            try {
+                if (cardBmp != null && !cardBmp.isRecycled) cardBmp.recycle()
+            } catch (_: Throwable) {}
+        }
+    }
+
     suspend fun shareIndianMemeChooser(
         context: Context,
         template: WrappedIndianMemeTemplate,
         topCaption: String,
         bottomCaption: String,
         summary: SwaaraWrappedSummary,
-        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH,
+        customImageModel: String? = null,
+        originLabelOverride: String? = null
     ) = withContext(Dispatchers.IO) {
         try {
-            val bitmap = createIndianMemeCardBitmap(context, template, topCaption, bottomCaption, summary, cardStyle)
+            val bitmap = createIndianMemeCardBitmap(
+                context = context,
+                template = template,
+                topCaption = topCaption,
+                bottomCaption = bottomCaption,
+                summary = summary,
+                cardStyle = cardStyle,
+                customImageModel = customImageModel,
+                originLabelOverride = originLabelOverride
+            )
             shareWrapBitmapViaChooser(context, bitmap, summary, "swaara_meme", "Share Desi Wrap Meme to...")
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to share meme", e)
@@ -1636,10 +1826,21 @@ object SwaaraStoryExporter {
         topCaption: String,
         bottomCaption: String,
         summary: SwaaraWrappedSummary,
-        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH
+        cardStyle: WrappedMemeCardStyle = WrappedMemeCardStyle.WRAPPED_CLASH,
+        customImageModel: String? = null,
+        originLabelOverride: String? = null
     ) = withContext(Dispatchers.IO) {
         try {
-            val bitmap = createIndianMemeCardBitmap(context, template, topCaption, bottomCaption, summary, cardStyle)
+            val bitmap = createIndianMemeCardBitmap(
+                context = context,
+                template = template,
+                topCaption = topCaption,
+                bottomCaption = bottomCaption,
+                summary = summary,
+                cardStyle = cardStyle,
+                customImageModel = customImageModel,
+                originLabelOverride = originLabelOverride
+            )
             saveWrapBitmapToGallery(
                 context = context,
                 bitmap = bitmap,

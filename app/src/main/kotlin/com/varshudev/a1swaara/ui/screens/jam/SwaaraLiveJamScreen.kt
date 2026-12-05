@@ -190,19 +190,19 @@ fun SwaaraLiveJamScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 96.dp)
             ) {
-                // 1. Top Header Area
+                // 1. Top Header Area (Dead-Center Room Badge on 20dp grid)
                 item {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
                         // Dismiss/Back
                         Box(
                             modifier = Modifier
+                                .align(Alignment.CenterStart)
                                 .size(36.dp)
+                                .clip(CircleShape)
                                 .clickable { onDismiss() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -214,16 +214,17 @@ fun SwaaraLiveJamScreen(
                             )
                         }
 
-                        // Room Code & Live Pill
+                        // Room Code & Live Pill (Centered)
                         Row(
+                            modifier = Modifier.align(Alignment.Center),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(SwaaraColors.Magenta)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 7.dp, vertical = 4.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -258,7 +259,7 @@ fun SwaaraLiveJamScreen(
                                 Text(
                                     text = room.roomCode,
                                     color = SwaaraColors.Cyan,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -268,12 +269,12 @@ fun SwaaraLiveJamScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(SwaaraColors.ElevatedSurface)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 7.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = if (room.isHost) "Host" else "Listener",
                                     color = if (room.isHost) Color(0xFFFFB300) else SwaaraColors.SecondaryText,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -281,12 +282,14 @@ fun SwaaraLiveJamScreen(
 
                         // Share and Leave
                         Row(
+                            modifier = Modifier.align(Alignment.CenterEnd),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
+                                    .clip(CircleShape)
                                     .clickable {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
@@ -304,7 +307,7 @@ fun SwaaraLiveJamScreen(
                                     painter = painterResource(id = R.drawable.share_social),
                                     contentDescription = "Invite",
                                     tint = SwaaraColors.PrimaryText,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
 
@@ -318,12 +321,12 @@ fun SwaaraLiveJamScreen(
                                             onDismiss()
                                         }
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .padding(horizontal = 11.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = if (room.isHost) "End" else "Leave",
                                     color = Color.White,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -336,7 +339,7 @@ fun SwaaraLiveJamScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 2.dp),
+                            .padding(horizontal = 20.dp, vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -407,7 +410,7 @@ fun SwaaraLiveJamScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(

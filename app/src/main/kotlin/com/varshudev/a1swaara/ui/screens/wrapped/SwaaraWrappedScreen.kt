@@ -1,5 +1,8 @@
 package com.varshudev.a1swaara.ui.screens.wrapped
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -110,6 +113,7 @@ import com.varshudev.a1swaara.wrapped.WrappedArtistStat
 import com.varshudev.a1swaara.wrapped.WrappedIndianMemeTemplate
 import com.varshudev.a1swaara.wrapped.WrappedMemeCardStyle
 import com.varshudev.a1swaara.wrapped.WrappedMemeMood
+import com.varshudev.a1swaara.wrapped.WrappedMemeSourceMode
 import com.varshudev.a1swaara.wrapped.WrappedPosterEdition
 import com.varshudev.a1swaara.wrapped.WrappedSongStat
 import com.varshudev.a1swaara.wrapped.WrappedTimeframe
@@ -147,11 +151,24 @@ fun SwaaraWrappedScreen(
     var isSavingPlaylist by remember { mutableStateOf(false) }
     var memeMoodFilter by remember { mutableStateOf(WrappedMemeMood.ALL) }
     var memeCardStyle by remember { mutableStateOf(WrappedMemeCardStyle.WRAPPED_CLASH) }
+    var memeSourceMode by remember { mutableStateOf(WrappedMemeSourceMode.TEMPLATE) }
+    var customMemePhotoUri by remember { mutableStateOf<String?>(null) }
+    var exportAsVideoReel by remember { mutableStateOf(false) }
     var selectedMemeId by remember { mutableStateOf("panchayat_bezzati") }
     var memeAltIndex by remember { mutableIntStateOf(0) }
     var memeCustomTop by remember { mutableStateOf<String?>(null) }
     var memeCustomBottom by remember { mutableStateOf<String?>(null) }
     val slideCaptureLayer = rememberGraphicsLayer()
+
+    val memePhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            customMemePhotoUri = uri.toString()
+            memeSourceMode = WrappedMemeSourceMode.CUSTOM_PHOTO
+            isAutoPlaying = false
+        }
+    }
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { TOTAL_WRAPPED_SLIDES })
     var slideProgress by remember { mutableFloatStateOf(0f) }
@@ -243,6 +260,24 @@ fun SwaaraWrappedScreen(
             ) { activeMemeTemplate.topCaption to activeMemeTemplate.bottomCaption }
             val resolvedMemeTop = memeCustomTop ?: activeCaptionPair?.first ?: activeMemeTemplate?.topCaption.orEmpty()
             val resolvedMemeBottom = memeCustomBottom ?: activeCaptionPair?.second ?: activeMemeTemplate?.bottomCaption.orEmpty()
+            val playerMediaItem = binder?.player?.currentMediaItem
+            val currentCoverUrl = playerMediaItem?.mediaMetadata?.artworkUri?.toString()?.takeIf { it.isNotBlank() }
+                ?: activeSummary.topSongs.firstOrNull()?.thumbnailUrl
+            val currentCoverTitle = playerMediaItem?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() }
+                ?: activeSummary.topSongs.firstOrNull()?.title
+                ?: "Top Track"
+            val preferredReelVideoId = playerMediaItem?.mediaId?.takeIf { it.isNotBlank() }
+                ?: activeSummary.topSongs.firstOrNull()?.songId
+            val activeCustomImageModel = when (memeSourceMode) {
+                WrappedMemeSourceMode.CUSTOM_PHOTO -> customMemePhotoUri
+                WrappedMemeSourceMode.CURRENT_COVER -> currentCoverUrl
+                WrappedMemeSourceMode.TEMPLATE -> null
+            }
+            val activeOriginOverride = when {
+                memeSourceMode == WrappedMemeSourceMode.CUSTOM_PHOTO && !customMemePhotoUri.isNullOrBlank() -> "My Photo"
+                memeSourceMode == WrappedMemeSourceMode.CURRENT_COVER && !currentCoverUrl.isNullOrBlank() -> currentCoverTitle.take(22)
+                else -> null
+            }
 
             // Record live animated background + slide layer (without top chrome overlay) for 1-tap Instagram Story export
             Box(
@@ -352,6 +387,12 @@ fun SwaaraWrappedScreen(
                                 summary = activeSummary,
                                 moodFilter = memeMoodFilter,
                                 cardStyle = memeCardStyle,
+                                sourceMode = memeSourceMode,
+                                customImageModel = activeCustomImageModel,
+                                customPhotoUri = customMemePhotoUri,
+                                songCoverUrl = currentCoverUrl,
+                                originLabelOverride = activeOriginOverride,
+                                exportAsVideoReel = exportAsVideoReel,
                                 templates = filteredMemes,
                                 selectedTemplate = activeMemeTemplate,
                                 topCaption = resolvedMemeTop,
@@ -360,6 +401,7 @@ fun SwaaraWrappedScreen(
                                 onSelectMood = { mood ->
                                     isAutoPlaying = false
                                     memeMoodFilter = mood
+                                    memeSourceMode = WrappedMemeSourceMode.TEMPLATE
                                     memeCustomTop = null
                                     memeCustomBottom = null
                                 },
@@ -367,8 +409,27 @@ fun SwaaraWrappedScreen(
                                     isAutoPlaying = false
                                     memeCardStyle = style
                                 },
+                                onToggleVideoReel = {
+                                    isAutoPlaying = false
+                                    exportAsVideoReel = !exportAsVideoReel
+                                },
+                                onPickGalleryPhoto = {
+                                    isAutoPlaying = false
+                                    memePhotoPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                onSelectSongCoverMode = {
+                                    isAutoPlaying = false
+                                    if (!currentCoverUrl.isNullOrBlank()) {
+                                        memeSourceMode = WrappedMemeSourceMode.CURRENT_COVER
+                                    } else {
+                                        context.toast("Play or load a track cover first")
+                                    }
+                                },
                                 onSelectTemplate = { tpl ->
                                     isAutoPlaying = false
+                                    memeSourceMode = WrappedMemeSourceMode.TEMPLATE
                                     selectedMemeId = tpl.id
                                     memeAltIndex = 0
                                     memeCustomTop = null
@@ -392,15 +453,32 @@ fun SwaaraWrappedScreen(
                                         isExporting = true
                                         coroutineScope.launch {
                                             try {
-                                                SwaaraStoryExporter.shareIndianMemeToInstagram(
-                                                    context = context,
-                                                    template = tpl,
-                                                    topCaption = resolvedMemeTop,
-                                                    bottomCaption = resolvedMemeBottom,
-                                                    summary = activeSummary,
-                                                    edition = posterEdition,
-                                                    cardStyle = memeCardStyle
-                                                )
+                                                if (exportAsVideoReel) {
+                                                    SwaaraStoryExporter.shareIndianMemeReelToInstagram(
+                                                        context = context,
+                                                        template = tpl,
+                                                        topCaption = resolvedMemeTop,
+                                                        bottomCaption = resolvedMemeBottom,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition,
+                                                        cardStyle = memeCardStyle,
+                                                        customImageModel = activeCustomImageModel,
+                                                        originLabelOverride = activeOriginOverride,
+                                                        preferredAudioVideoId = preferredReelVideoId
+                                                    )
+                                                } else {
+                                                    SwaaraStoryExporter.shareIndianMemeToInstagram(
+                                                        context = context,
+                                                        template = tpl,
+                                                        topCaption = resolvedMemeTop,
+                                                        bottomCaption = resolvedMemeBottom,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition,
+                                                        cardStyle = memeCardStyle,
+                                                        customImageModel = activeCustomImageModel,
+                                                        originLabelOverride = activeOriginOverride
+                                                    )
+                                                }
                                             } finally {
                                                 isExporting = false
                                             }
@@ -420,7 +498,9 @@ fun SwaaraWrappedScreen(
                                                     topCaption = resolvedMemeTop,
                                                     bottomCaption = resolvedMemeBottom,
                                                     summary = activeSummary,
-                                                    cardStyle = memeCardStyle
+                                                    cardStyle = memeCardStyle,
+                                                    customImageModel = activeCustomImageModel,
+                                                    originLabelOverride = activeOriginOverride
                                                 )
                                             } finally {
                                                 isExporting = false
@@ -441,7 +521,9 @@ fun SwaaraWrappedScreen(
                                                     topCaption = resolvedMemeTop,
                                                     bottomCaption = resolvedMemeBottom,
                                                     summary = activeSummary,
-                                                    cardStyle = memeCardStyle
+                                                    cardStyle = memeCardStyle,
+                                                    customImageModel = activeCustomImageModel,
+                                                    originLabelOverride = activeOriginOverride
                                                 )
                                             } finally {
                                                 isExporting = false
@@ -454,15 +536,26 @@ fun SwaaraWrappedScreen(
                             else -> SlideSharePoster(
                                 summary = activeSummary,
                                 edition = posterEdition,
+                                exportAsVideoReel = exportAsVideoReel,
                                 isExporting = isExporting,
                                 isSavingPlaylist = isSavingPlaylist,
                                 onSelectEdition = { posterEdition = it },
+                                onToggleVideoReel = { exportAsVideoReel = !exportAsVideoReel },
                                 onShareInstagram = {
                                     if (!isExporting) {
                                         isExporting = true
                                         coroutineScope.launch {
                                             try {
-                                                SwaaraStoryExporter.shareWrappedToInstagramStory(context, activeSummary, posterEdition)
+                                                if (exportAsVideoReel) {
+                                                    SwaaraStoryExporter.shareWrappedReelToInstagram(
+                                                        context = context,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition,
+                                                        preferredAudioVideoId = preferredReelVideoId
+                                                    )
+                                                } else {
+                                                    SwaaraStoryExporter.shareWrappedToInstagramStory(context, activeSummary, posterEdition)
+                                                }
                                             } finally {
                                                 isExporting = false
                                             }
@@ -599,21 +692,47 @@ fun SwaaraWrappedScreen(
                                     coroutineScope.launch {
                                         try {
                                             if (currentPage == TOTAL_WRAPPED_SLIDES - 1) {
-                                                SwaaraStoryExporter.shareWrappedToInstagramStory(
-                                                    context = context,
-                                                    summary = activeSummary,
-                                                    edition = posterEdition
-                                                )
+                                                if (exportAsVideoReel) {
+                                                    SwaaraStoryExporter.shareWrappedReelToInstagram(
+                                                        context = context,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition,
+                                                        preferredAudioVideoId = preferredReelVideoId
+                                                    )
+                                                } else {
+                                                    SwaaraStoryExporter.shareWrappedToInstagramStory(
+                                                        context = context,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition
+                                                    )
+                                                }
                                             } else if (currentPage == 8 && activeMemeTemplate != null) {
-                                                SwaaraStoryExporter.shareIndianMemeToInstagram(
-                                                    context = context,
-                                                    template = activeMemeTemplate,
-                                                    topCaption = resolvedMemeTop,
-                                                    bottomCaption = resolvedMemeBottom,
-                                                    summary = activeSummary,
-                                                    edition = posterEdition,
-                                                    cardStyle = memeCardStyle
-                                                )
+                                                if (exportAsVideoReel) {
+                                                    SwaaraStoryExporter.shareIndianMemeReelToInstagram(
+                                                        context = context,
+                                                        template = activeMemeTemplate,
+                                                        topCaption = resolvedMemeTop,
+                                                        bottomCaption = resolvedMemeBottom,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition,
+                                                        cardStyle = memeCardStyle,
+                                                        customImageModel = activeCustomImageModel,
+                                                        originLabelOverride = activeOriginOverride,
+                                                        preferredAudioVideoId = preferredReelVideoId
+                                                    )
+                                                } else {
+                                                    SwaaraStoryExporter.shareIndianMemeToInstagram(
+                                                        context = context,
+                                                        template = activeMemeTemplate,
+                                                        topCaption = resolvedMemeTop,
+                                                        bottomCaption = resolvedMemeBottom,
+                                                        summary = activeSummary,
+                                                        edition = posterEdition,
+                                                        cardStyle = memeCardStyle,
+                                                        customImageModel = activeCustomImageModel,
+                                                        originLabelOverride = activeOriginOverride
+                                                    )
+                                                }
                                             } else {
                                                 val captured = slideCaptureLayer.toImageBitmap().asAndroidBitmap()
                                                 SwaaraStoryExporter.shareWrappedSlideToInstagram(
@@ -2229,6 +2348,12 @@ private fun SlideIndianMemeWrap(
     summary: SwaaraWrappedSummary,
     moodFilter: WrappedMemeMood,
     cardStyle: WrappedMemeCardStyle,
+    sourceMode: WrappedMemeSourceMode,
+    customImageModel: String?,
+    customPhotoUri: String?,
+    songCoverUrl: String?,
+    originLabelOverride: String?,
+    exportAsVideoReel: Boolean,
     templates: List<WrappedIndianMemeTemplate>,
     selectedTemplate: WrappedIndianMemeTemplate?,
     topCaption: String,
@@ -2236,6 +2361,9 @@ private fun SlideIndianMemeWrap(
     isExporting: Boolean,
     onSelectMood: (WrappedMemeMood) -> Unit,
     onSelectCardStyle: (WrappedMemeCardStyle) -> Unit,
+    onToggleVideoReel: () -> Unit,
+    onPickGalleryPhoto: () -> Unit,
+    onSelectSongCoverMode: () -> Unit,
     onSelectTemplate: (WrappedIndianMemeTemplate) -> Unit,
     onShuffleCaption: () -> Unit,
     onUpdateCustomCaptions: (String, String) -> Unit,
@@ -2307,6 +2435,7 @@ private fun SlideIndianMemeWrap(
     }
     val statChipText = "${summary.streakDays}d • ${summary.peakHourLabel}"
     val activeIdx = templates.indexOfFirst { it.id == selectedTemplate?.id }.coerceAtLeast(0)
+    val effectiveOrigin = originLabelOverride?.takeIf { it.isNotBlank() } ?: selectedTemplate?.originShow.orEmpty()
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -2470,7 +2599,7 @@ private fun SlideIndianMemeWrap(
                                                 fontWeight = FontWeight.Black
                                             )
                                             Text(
-                                                text = "${selectedTemplate.originShow} • ${summary.totalMinutes} mins",
+                                                text = "$effectiveOrigin • ${summary.totalMinutes} mins",
                                                 color = Color(0xFF6A6A7A),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
@@ -2517,7 +2646,7 @@ private fun SlideIndianMemeWrap(
                                         )
                                     }
                                     Text(
-                                        text = selectedTemplate.originShow,
+                                        text = effectiveOrigin,
                                         color = Color(0xCCFFFFFF),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold
@@ -2556,14 +2685,25 @@ private fun SlideIndianMemeWrap(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(
-                                    painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(selectedTemplate.drawableName)),
-                                    contentDescription = selectedTemplate.title,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 232.dp)
-                                )
+                                if (!customImageModel.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = customImageModel,
+                                        contentDescription = effectiveOrigin,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 232.dp)
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(selectedTemplate.drawableName)),
+                                        contentDescription = selectedTemplate.title,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 232.dp)
+                                    )
+                                }
                             }
 
                             Row(
@@ -2613,10 +2753,11 @@ private fun SlideIndianMemeWrap(
             }
         }
 
-        // 3. Centered Style Switcher Capsule (Wrapped | Post | Cinema)
+        // 3. Centered Style Switcher + MP4 Reel Toggle Capsule
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 modifier = Modifier
@@ -2634,28 +2775,143 @@ private fun SlideIndianMemeWrap(
                             .clip(CircleShape)
                             .background(if (active) Color.White else Color.Transparent)
                             .clickable { onSelectCardStyle(style) }
-                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = style.label,
                             color = if (active) Color(0xFF111114) else Color(0xFFE0DCEB),
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Black
                         )
                     }
                 }
             }
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (exportAsVideoReel) Color(0xFFFFD166) else Color(0x26FFFFFF))
+                    .border(
+                        1.dp,
+                        if (exportAsVideoReel) Color(0xFFFFD166) else Color(0x30FFFFFF),
+                        CircleShape
+                    )
+                    .clickable(onClick = onToggleVideoReel)
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (exportAsVideoReel) "MP4 Reel ✓" else "MP4 Reel",
+                    color = if (exportAsVideoReel) Color(0xFF140D0B) else Color.White,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
         }
 
-        // 4. Bottom Template Picker Strip + Unified Single-Row Action Bar
+        // 4. Bottom Template Picker Strip (+ My Photo, Song Cover, and 12 Indian Templates) + Unified Action Bar
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item(key = "custom_photo_tile") {
+                    val isSel = sourceMode == WrappedMemeSourceMode.CUSTOM_PHOTO
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(62.dp)
+                            .clickable(onClick = onPickGalleryPhoto)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 60.dp, height = 42.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x28FFFFFF))
+                                .border(
+                                    width = if (isSel) 2.5.dp else 1.dp,
+                                    color = if (isSel) Color(0xFFFFD166) else Color(0x40FFFFFF),
+                                    shape = RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!customPhotoUri.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = customPhotoUri,
+                                    contentDescription = "My Photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.add),
+                                    contentDescription = "My Photo",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "My Photo",
+                            color = if (isSel) Color(0xFFFFD166) else Color(0xFFCAC2D6),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                item(key = "song_cover_tile") {
+                    val isSel = sourceMode == WrappedMemeSourceMode.CURRENT_COVER
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(62.dp)
+                            .clickable(onClick = onSelectSongCoverMode)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 60.dp, height = 42.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x28FFFFFF))
+                                .border(
+                                    width = if (isSel) 2.5.dp else 1.dp,
+                                    color = if (isSel) Color(0xFFFFD166) else Color(0x40FFFFFF),
+                                    shape = RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!songCoverUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = songCoverUrl,
+                                    contentDescription = "Track Cover",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.musical_notes),
+                                    contentDescription = "Track Cover",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Cover Art",
+                            color = if (isSel) Color(0xFFFFD166) else Color(0xFFCAC2D6),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
                 items(templates, key = { it.id }) { tpl ->
-                    val isSel = tpl.id == selectedTemplate?.id
+                    val isSel = sourceMode == WrappedMemeSourceMode.TEMPLATE && tpl.id == selectedTemplate?.id
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -2745,7 +3001,12 @@ private fun SlideIndianMemeWrap(
                     ) {
                         InstagramGlyph(size = 15.dp, tint = Color.White)
                         Text(
-                            text = if (isExporting) "Sharing…" else "Share IG Story",
+                            text = when {
+                                isExporting && exportAsVideoReel -> "Rendering MP4…"
+                                isExporting -> "Sharing…"
+                                exportAsVideoReel -> "Share IG Reel"
+                                else -> "Share IG Story"
+                            },
                             color = Color.White,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Black
@@ -2793,9 +3054,11 @@ private fun SlideIndianMemeWrap(
 private fun SlideSharePoster(
     summary: SwaaraWrappedSummary,
     edition: WrappedPosterEdition,
+    exportAsVideoReel: Boolean,
     isExporting: Boolean,
     isSavingPlaylist: Boolean,
     onSelectEdition: (WrappedPosterEdition) -> Unit,
+    onToggleVideoReel: () -> Unit,
     onShareInstagram: () -> Unit,
     onShareCard: () -> Unit,
     onSaveCard: () -> Unit,
@@ -2992,8 +3255,8 @@ private fun SlideSharePoster(
                     val selected = item == edition
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 6.dp)
-                            .size(if (selected) 30.dp else 24.dp)
+                            .padding(horizontal = 5.dp)
+                            .size(if (selected) 28.dp else 22.dp)
                             .clip(CircleShape)
                             .background(Color(item.bgTopHex))
                             .border(
@@ -3004,9 +3267,27 @@ private fun SlideSharePoster(
                             .clickable { onSelectEdition(item) }
                     )
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (exportAsVideoReel) chipBg else if (edition.isLightSurface) Color(0x38FFFFFF) else Color(0x30FFFFFF))
+                        .clickable(onClick = onToggleVideoReel)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (exportAsVideoReel) "MP4 Reel ✓" else "MP4 Reel",
+                        color = if (exportAsVideoReel) chipText else textColor,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
             }
 
-            // Primary Instagram Story CTA
+            // Primary Instagram Story / Reel CTA
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3030,7 +3311,12 @@ private fun SlideSharePoster(
                 ) {
                     InstagramGlyph(size = 17.dp, tint = Color.White)
                     Text(
-                        text = if (isExporting) "Preparing Story…" else "Share to Instagram Story",
+                        text = when {
+                            isExporting && exportAsVideoReel -> "Rendering Video Reel…"
+                            isExporting -> "Preparing Story…"
+                            exportAsVideoReel -> "Share Audio Reel to Instagram"
+                            else -> "Share to Instagram Story"
+                        },
                         color = Color.White,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Black
