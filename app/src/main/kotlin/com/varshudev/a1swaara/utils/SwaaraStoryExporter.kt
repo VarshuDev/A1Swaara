@@ -1332,14 +1332,27 @@ object SwaaraStoryExporter {
         val drawImgH = memeH * fitScale
         val boxH = drawImgH.coerceIn(380f, maxBoxH)
 
+        val statText = "${summary.streakDays}d • ${summary.peakHourLabel}"
+        val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = when (cardStyle) {
+                WrappedMemeCardStyle.WRAPPED_CLASH -> 0xFFD6FF38.toInt()
+                WrappedMemeCardStyle.VIRAL_POST -> 0xFF6B6B7A.toInt()
+                WrappedMemeCardStyle.CINEMA_DARK -> 0xB8FFFFFF.toInt()
+            }
+            textSize = 23f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.RIGHT
+        }
+        val statReserveW = pillTextPaint.measureText(statText) + 46f
+
         val botPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (isCinema) 0xFFFFE59E.toInt() else 0xFF2D2D38.toInt()
-            textSize = 31f
+            textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
         }
         val botText = bottomCaption.trim().ifBlank { template.bottomCaption }
         @Suppress("DEPRECATION")
-        val botLayout = StaticLayout.Builder.obtain(botText, 0, botText.length, botPaint, (availTextW - 220).coerceAtLeast(180))
+        val botLayout = StaticLayout.Builder.obtain(botText, 0, botText.length, botPaint, (availTextW - statReserveW).toInt().coerceAtLeast(180))
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .build()
 
@@ -1348,8 +1361,8 @@ object SwaaraStoryExporter {
             WrappedMemeCardStyle.VIRAL_POST -> 124f
             WrappedMemeCardStyle.CINEMA_DARK -> 92f
         }
-        val cardHeight = topBarH + 28f + topLayout.height + 28f + boxH + 28f + botLayout.height + 46f
-        val cardTop = ((height - cardHeight) / 2f).coerceIn(250f, 520f)
+        val cardHeight = topBarH + 28f + topLayout.height + 28f + boxH + 28f + botLayout.height + 52f
+        val cardTop = ((height - cardHeight) / 2f).coerceIn(240f, 520f)
         val cardRect = RectF(cardLeft, cardTop, cardRight, cardTop + cardHeight)
 
         val cardBgColor = when (cardStyle) {
@@ -1473,14 +1486,13 @@ object SwaaraStoryExporter {
         botLayout.draw(canvas)
         canvas.restore()
 
-        val statText = "${summary.streakDays}d • ${summary.peakHourLabel}"
-        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isCinema) 0x99FFFFFF.toInt() else 0xFF111116.toInt()
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.RIGHT
+        val footerPillPadX = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 18f else 0f
+        if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) {
+            val pillW = statText.let { pillTextPaint.measureText(it) } + footerPillPadX * 2f
+            val pillRect = RectF(cardRight - textPad - pillW, yCursor - 4f, cardRight - textPad, yCursor + 36f)
+            canvas.drawRoundRect(pillRect, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111116.toInt() })
         }
-        canvas.drawText(statText, cardRight - textPad, yCursor + 28f, pillPaint)
+        canvas.drawText(statText, cardRight - textPad - footerPillPadX, yCursor + 25f, pillTextPaint)
 
         val originPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentHex

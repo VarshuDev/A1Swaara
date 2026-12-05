@@ -290,9 +290,7 @@ fun SwaaraFuturisticScrubBar(
 
         // Timestamps (Current Position vs Duration)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(

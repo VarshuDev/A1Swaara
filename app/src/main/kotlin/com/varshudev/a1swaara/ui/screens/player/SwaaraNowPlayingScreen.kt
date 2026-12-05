@@ -1413,21 +1413,22 @@ fun SwaaraNowPlayingScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 24.dp)
         ) {
             val screenHeight = maxHeight
             val screenWidth = maxWidth
             val isCompactOrLandscape = isLandscape || screenHeight < 620.dp
             val ambientColors = LocalAmbientColors.current
 
-            // Multi-tier auto-adjustable sizing
+            // Multi-tier auto-adjustable sizing flush with column content width
+            val columnMaxWidth = screenWidth.coerceAtMost(430.dp)
             val dynamicArtworkSize = when {
                 isLandscape -> 170.dp
-                screenHeight >= 780.dp -> (screenHeight * 0.40f).coerceIn(280.dp, 360.dp).coerceAtMost(screenWidth - 44.dp)
-                screenHeight >= 640.dp -> (screenHeight * 0.36f).coerceIn(240.dp, 300.dp).coerceAtMost(screenWidth - 48.dp)
-                else -> (screenHeight * 0.30f).coerceIn(180.dp, 230.dp).coerceAtMost(screenWidth - 56.dp)
+                screenHeight >= 760.dp -> (screenHeight * 0.39f).coerceIn(270.dp, 360.dp).coerceAtMost(columnMaxWidth)
+                screenHeight >= 640.dp -> (screenHeight * 0.35f).coerceIn(230.dp, 300.dp).coerceAtMost(columnMaxWidth)
+                else -> (screenHeight * 0.30f).coerceIn(180.dp, 230.dp).coerceAtMost(columnMaxWidth - 16.dp)
             }
-            val dynamicAuraSize = dynamicArtworkSize + 16.dp
+            val dynamicAuraSize = dynamicArtworkSize
 
             if (!isCompactOrLandscape) {
                 // Centered Column constrained to ideal max width (430dp) so controls don't overspread on wider phones
@@ -1439,19 +1440,19 @@ fun SwaaraNowPlayingScreen(
                         .align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // 1. Sleek Floating Frosted Top Navigation Bar
-                    Row(
+                    // 1. Sleek Floating Frosted Top Navigation Bar (Dead-Center Segmented Pill)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(top = 4.dp, bottom = 4.dp)
+                            .height(40.dp)
                     ) {
                         // Dismiss / Collapse Pill Button (Weightless Apple/Tidal chrome)
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(38.dp)
+                                .align(Alignment.CenterStart)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.08f))
                         ) {
@@ -1459,13 +1460,14 @@ fun SwaaraNowPlayingScreen(
                                 painter = painterResource(id = R.drawable.chevron_down),
                                 contentDescription = "Back",
                                 tint = SwaaraPrimaryText,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
 
-                        // Dual-Segment Mode Capsule (Podcast: Audio/Video, Music: Player/Lyrics)
+                        // Dual-Segment Mode Capsule (Mathematically centered above artwork)
                         Box(
                             modifier = Modifier
+                                .align(Alignment.Center)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(Color.White.copy(alpha = 0.08f))
                                 .padding(3.dp)
@@ -1484,13 +1486,13 @@ fun SwaaraNowPlayingScreen(
                                                 isPodcastVideoMode = false
                                                 if (!player.shouldBePlaying) binder.resumeOrRestoreAndPlay()
                                             }
-                                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Audio",
                                             color = if (!isPodcastVideoMode) SwaaraPrimaryText else SwaaraSecondaryText,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = if (!isPodcastVideoMode) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
@@ -1504,13 +1506,13 @@ fun SwaaraNowPlayingScreen(
                                                 isPodcastVideoMode = true
                                                 if (player.shouldBePlaying) player.pause()
                                             }
-                                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Video",
                                             color = if (isPodcastVideoMode) SwaaraPrimaryText else SwaaraSecondaryText,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = if (isPodcastVideoMode) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
@@ -1530,13 +1532,13 @@ fun SwaaraNowPlayingScreen(
                                                 isLyricsMode = false
                                                 isStudioVisualizerMode = false
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Player",
                                             color = if (isPlayerSelected) SwaaraPrimaryText else SwaaraSecondaryText,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = if (isPlayerSelected) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
@@ -1550,13 +1552,13 @@ fun SwaaraNowPlayingScreen(
                                                 isLyricsMode = true
                                                 isStudioVisualizerMode = false
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Lyrics",
                                             color = if (isLyricsMode) SwaaraPrimaryText else SwaaraSecondaryText,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = if (isLyricsMode) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
@@ -1570,13 +1572,13 @@ fun SwaaraNowPlayingScreen(
                                                 isStudioVisualizerMode = true
                                                 isLyricsMode = false
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Studio",
                                             color = if (isStudioVisualizerMode) SwaaraPrimaryText else SwaaraSecondaryText,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = if (isStudioVisualizerMode) FontWeight.SemiBold else FontWeight.Normal
                                         )
                                     }
@@ -1586,13 +1588,14 @@ fun SwaaraNowPlayingScreen(
 
                         // Quick Action Buttons: Swaara Connect & Add to Playlist (Quiet frosted chrome)
                         Row(
+                            modifier = Modifier.align(Alignment.CenterEnd),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             IconButton(
                                 onClick = { showConnectSheet = true },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(Color.White.copy(alpha = 0.08f))
                             ) {
@@ -1600,14 +1603,14 @@ fun SwaaraNowPlayingScreen(
                                     painter = painterResource(id = R.drawable.radio),
                                     contentDescription = "Swaara Connect",
                                     tint = SwaaraPrimaryText,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
 
                             IconButton(
                                 onClick = { showAddToPlaylistSheet = true },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(Color.White.copy(alpha = 0.08f))
                             ) {
@@ -1615,7 +1618,7 @@ fun SwaaraNowPlayingScreen(
                                     painter = painterResource(id = R.drawable.bookmark_outline),
                                     contentDescription = "Add to Playlist",
                                     tint = SwaaraPrimaryText,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -1891,10 +1894,8 @@ fun SwaaraNowPlayingScreen(
 
                     // 3. Left-Aligned Flagship Metadata + Inline Favorite Heart & Share + Quiet Frosted Spec Pills
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -2000,8 +2001,7 @@ fun SwaaraNowPlayingScreen(
                         // Inline Heart & Share Actions
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(top = 2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             IconButton(
                                 onClick = {

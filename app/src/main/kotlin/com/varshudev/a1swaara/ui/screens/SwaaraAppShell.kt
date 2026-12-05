@@ -69,6 +69,7 @@ import app.a1swaara.compose.routing.RouteHandler
 import app.a1swaara.core.ui.utils.songBundle
 import com.varshudev.a1swaara.LocalPlayerAwareWindowInsets
 import com.varshudev.a1swaara.LocalPlayerServiceBinder
+import com.varshudev.a1swaara.preferences.DataPreferences
 import com.varshudev.a1swaara.bugreport.SwaaraBugReportSheet
 import com.varshudev.a1swaara.bugreport.SwaaraCrashRecovery
 import com.varshudev.a1swaara.ui.components.SwaaraBorderSubtle
@@ -144,6 +145,23 @@ fun SwaaraAppShell() {
 
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
             val tabHistory = remember { mutableStateListOf(0) }
+            var autoLaunchedWrapThisSession by rememberSaveable { mutableStateOf(false) }
+
+            // Auto-show Swaara Wrap on app open until the user reaches the end of the full Wrap.
+            LaunchedEffect(isMandatoryLockActive, isUpdateAvailable) {
+                val currentWrapYear = 2026
+                if (
+                    !autoLaunchedWrapThisSession &&
+                    DataPreferences.wrappedCompletedYear < currentWrapYear &&
+                    !(isMandatoryLockActive && isUpdateAvailable)
+                ) {
+                    autoLaunchedWrapThisSession = true
+                    delay(450L)
+                    if (!hasActiveRoute && !isNowPlayingOpen) {
+                        wrappedRoute.global(null)
+                    }
+                }
+            }
 
             // When update lock is active, force redirect to Downloads screen (tab 3)
             LaunchedEffect(isMandatoryLockActive, isUpdateAvailable) {

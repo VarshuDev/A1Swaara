@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -98,6 +99,7 @@ import com.varshudev.a1swaara.internal
 import com.varshudev.a1swaara.models.Playlist
 import com.varshudev.a1swaara.models.Song
 import com.varshudev.a1swaara.models.SongPlaylistMap
+import com.varshudev.a1swaara.preferences.DataPreferences
 import com.varshudev.a1swaara.updater.SwaaraUpdateManager
 import com.varshudev.a1swaara.utils.SwaaraStoryExporter
 import com.varshudev.a1swaara.utils.playTrackWithService
@@ -187,9 +189,15 @@ fun SwaaraWrappedScreen(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
+    LaunchedEffect(pagerState.currentPage, summary?.year) {
         if (pagerState.currentPage != 4) {
             previewingSongId = null
+        }
+        val activeYear = summary?.year
+        if (activeYear != null && pagerState.currentPage >= TOTAL_WRAPPED_SLIDES - 1) {
+            if (DataPreferences.wrappedCompletedYear < activeYear) {
+                DataPreferences.wrappedCompletedYear = activeYear
+            }
         }
     }
 
@@ -2298,287 +2306,350 @@ private fun SlideIndianMemeWrap(
         WrappedMemeMood.ALL -> "WRAP"
     }
     val statChipText = "${summary.streakDays}d • ${summary.peakHourLabel}"
+    val activeIdx = templates.indexOfFirst { it.id == selectedTemplate?.id }.coerceAtLeast(0)
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Header + Compact Mood Filter & 3 Card Style Switcher
+        // 1. Clean Top Header: Balanced Mood Filter Pills (Left) + Template Index Badge (Right)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 WrappedMemeMood.entries.forEach { mood ->
                     val active = mood == moodFilter
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (active) Color(0xFFFFD166) else Color(0x24FFFFFF))
+                            .background(if (active) Color(0xFFFFD166) else Color(0x22FFFFFF))
+                            .border(
+                                width = 1.dp,
+                                color = if (active) Color(0xFFFFD166) else Color(0x28FFFFFF),
+                                shape = CircleShape
+                            )
                             .clickable { onSelectMood(mood) }
-                            .padding(horizontal = 9.dp, vertical = 4.5.dp)
+                            .padding(horizontal = 11.dp, vertical = 5.5.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = mood.label,
                             color = if (active) Color(0xFF140D0B) else Color.White,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                         )
                     }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (templates.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0x24FFFFFF))
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${activeIdx + 1} / ${templates.size}",
+                        color = Color(0xFFE6DFF2),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // 2. Centered Flexible Showcase Box + Dedicated 3-Style Capsule
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selectedTemplate != null) {
+                val cardBg = when (cardStyle) {
+                    WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFFCFCFE)
+                    WrappedMemeCardStyle.VIRAL_POST -> Color(0xFFFFFDF8)
+                    WrappedMemeCardStyle.CINEMA_DARK -> Color(0xFF121018)
+                }
+                val cardBorder = when (cardStyle) {
+                    WrappedMemeCardStyle.WRAPPED_CLASH -> moodAccent
+                    WrappedMemeCardStyle.VIRAL_POST -> Color(0x28000000)
+                    WrappedMemeCardStyle.CINEMA_DARK -> moodAccent.copy(alpha = 0.55f)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 20.dp,
+                            shape = RoundedCornerShape(22.dp),
+                            ambientColor = Color.Black,
+                            spotColor = moodAccent.copy(alpha = 0.45f)
+                        )
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cardBg)
+                        .border(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.dp else 1.dp, cardBorder, RoundedCornerShape(22.dp))
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Style-specific Aligned Card Header
+                        when (cardStyle) {
+                            WrappedMemeCardStyle.WRAPPED_CLASH -> {
+                                val barInk = if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF111114)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(moodAccent)
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$moodBadge • ${selectedTemplate.title.uppercase()}",
+                                        color = barInk,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.7.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x28000000))
+                                            .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                    ) {
+                                        Text(
+                                            text = moodStamp,
+                                            color = barInk,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                }
+                            }
+                            WrappedMemeCardStyle.VIRAL_POST -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 14.dp, top = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
+                                                    )
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("A1", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Black)
+                                        }
+                                        Column {
+                                            Text(
+                                                text = "Swaara Wrap ✓",
+                                                color = Color(0xFF111116),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                            Text(
+                                                text = "${selectedTemplate.originShow} • ${summary.totalMinutes} mins",
+                                                color = Color(0xFF6A6A7A),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(moodAccent.copy(alpha = 0.24f))
+                                            .padding(horizontal = 9.dp, vertical = 3.5.dp)
+                                    ) {
+                                        Text(
+                                            text = moodStamp,
+                                            color = Color(0xFF111116),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                }
+                            }
+                            WrappedMemeCardStyle.CINEMA_DARK -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 14.dp, top = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(moodAccent)
+                                            .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                                    ) {
+                                        Text(
+                                            text = moodBadge,
+                                            color = Color(0xFF111114),
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                    }
+                                    Text(
+                                        text = selectedTemplate.originShow,
+                                        color = Color(0xCCFFFFFF),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        // Aligned Meme Content Body
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = topCaption,
+                                color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color.White else Color(0xFF111116),
+                                fontSize = 14.sp,
+                                lineHeight = 18.5.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 148.dp, max = 232.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF0A0A0F))
+                                    .border(
+                                        1.dp,
+                                        if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x30FFFFFF) else Color(0x18000000),
+                                        RoundedCornerShape(14.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(selectedTemplate.drawableName)),
+                                    contentDescription = selectedTemplate.title,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 232.dp)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x16FFFFFF) else Color(0x0A000000))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = bottomCaption,
+                                    color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0xFFFFE59E) else Color(0xFF2D2D38),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) Color(0xFF111116) else Color.Transparent)
+                                        .padding(
+                                            horizontal = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 7.dp else 0.dp,
+                                            vertical = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.5.dp else 0.dp
+                                        )
+                                ) {
+                                    Text(
+                                        text = statChipText,
+                                        color = when (cardStyle) {
+                                            WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFD6FF38)
+                                            WrappedMemeCardStyle.VIRAL_POST -> Color(0xFF6B6B7A)
+                                            WrappedMemeCardStyle.CINEMA_DARK -> Color(0xB8FFFFFF)
+                                        },
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Centered Style Switcher Capsule (Wrapped | Post | Cinema)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0x26FFFFFF))
+                    .border(1.dp, Color(0x22FFFFFF), CircleShape)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 WrappedMemeCardStyle.entries.forEach { style ->
                     val active = style == cardStyle
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (active) Color.White else Color(0x22FFFFFF))
+                            .background(if (active) Color.White else Color.Transparent)
                             .clickable { onSelectCardStyle(style) }
-                            .padding(horizontal = 8.dp, vertical = 4.5.dp)
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = style.label,
                             color = if (active) Color(0xFF111114) else Color(0xFFE0DCEB),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black
                         )
                     }
                 }
             }
         }
 
-        // Upgraded 3-Style Indian Meme Card with uncropped aspect-safe frame
-        if (selectedTemplate != null) {
-            val cardBg = when (cardStyle) {
-                WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFFCFCFE)
-                WrappedMemeCardStyle.VIRAL_POST -> Color(0xFFFFFDF8)
-                WrappedMemeCardStyle.CINEMA_DARK -> Color(0xFF121017)
-            }
-            val cardBorder = when (cardStyle) {
-                WrappedMemeCardStyle.WRAPPED_CLASH -> moodAccent
-                WrappedMemeCardStyle.VIRAL_POST -> Color(0x22000000)
-                WrappedMemeCardStyle.CINEMA_DARK -> moodAccent.copy(alpha = 0.45f)
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(cardBg)
-                    .border(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.dp else 1.dp, cardBorder, RoundedCornerShape(22.dp))
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Style-specific Top Bar
-                    when (cardStyle) {
-                        WrappedMemeCardStyle.WRAPPED_CLASH -> {
-                            val barInk = if (tplMood == WrappedMemeMood.ROAST) Color.White else Color(0xFF111114)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(moodAccent)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "$moodBadge • ${selectedTemplate.title.uppercase()}",
-                                    color = barInk,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.7.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0x28000000))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = moodStamp,
-                                        color = barInk,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                }
-                            }
-                        }
-                        WrappedMemeCardStyle.VIRAL_POST -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
-                                                )
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("A1", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "Swaara Wrap ✓",
-                                            color = Color(0xFF111116),
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Black
-                                        )
-                                        Text(
-                                            text = "${selectedTemplate.originShow} • ${summary.totalMinutes} mins",
-                                            color = Color(0xFF6A6A7A),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(moodAccent.copy(alpha = 0.22f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = moodStamp,
-                                        color = Color(0xFF111116),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                }
-                            }
-                        }
-                        WrappedMemeCardStyle.CINEMA_DARK -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(moodAccent)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = moodBadge,
-                                        color = Color(0xFF111114),
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = 0.8.sp
-                                    )
-                                }
-                                Text(
-                                    text = selectedTemplate.originShow,
-                                    color = Color(0xB8FFFFFF),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-
-                    // Card Content Body
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = topCaption,
-                            color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color.White else Color(0xFF111116),
-                            fontSize = 13.5.sp,
-                            lineHeight = 17.5.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        // Uncropped dark theater matte container so tall (Binod) & 16:9 movie dialogue render intact
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 132.dp, max = 198.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF0C0C11))
-                                .border(1.dp, if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x28FFFFFF) else Color(0x1F000000), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = SwaaraStoryExporter.resolveMemeDrawableRes(selectedTemplate.drawableName)),
-                                contentDescription = selectedTemplate.title,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 198.dp)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0x14FFFFFF) else Color.Transparent)
-                                .padding(horizontal = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) 8.dp else 0.dp, vertical = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) 5.dp else 0.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = bottomCaption,
-                                color = if (cardStyle == WrappedMemeCardStyle.CINEMA_DARK) Color(0xFFFFE59E) else Color(0xFF2D2D38),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) Color(0xFF111116) else Color.Transparent)
-                                    .padding(horizontal = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 7.dp else 0.dp, vertical = if (cardStyle == WrappedMemeCardStyle.WRAPPED_CLASH) 2.5.dp else 0.dp)
-                            ) {
-                                Text(
-                                    text = statChipText,
-                                    color = when (cardStyle) {
-                                        WrappedMemeCardStyle.WRAPPED_CLASH -> Color(0xFFD6FF38)
-                                        WrappedMemeCardStyle.VIRAL_POST -> Color(0xFF7B7B8C)
-                                        WrappedMemeCardStyle.CINEMA_DARK -> Color(0x99FFFFFF)
-                                    },
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bottom Controls: Thumbnail Picker + Caption Controls + IG Story Share
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 4. Bottom Template Picker Strip + Unified Single-Row Action Bar
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2588,7 +2659,7 @@ private fun SlideIndianMemeWrap(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(68.dp)
+                            .width(62.dp)
                             .clickable { onSelectTemplate(tpl) }
                     ) {
                         Image(
@@ -2596,7 +2667,7 @@ private fun SlideIndianMemeWrap(
                             contentDescription = tpl.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(width = 64.dp, height = 46.dp)
+                                .size(width = 60.dp, height = 42.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(
                                     width = if (isSel) 2.5.dp else 1.dp,
@@ -2617,51 +2688,47 @@ private fun SlideIndianMemeWrap(
                 }
             }
 
+            // Unified 1-Row Control Dock: Shuffle | Edit | Share IG Story | Save | More
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(Color(0x28FFFFFF))
                         .clickable(onClick = onShuffleCaption),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Shuffle Text ↻",
-                        color = Color.White,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                    Icon(
+                        painter = painterResource(id = R.drawable.shuffle),
+                        contentDescription = "Shuffle Caption",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(Color(0x28FFFFFF))
                         .clickable { showEditDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Edit Text",
-                        color = Color.White,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                    Icon(
+                        painter = painterResource(id = R.drawable.pencil),
+                        contentDescription = "Edit Caption",
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
                 Box(
                     modifier = Modifier
-                        .weight(1.7f)
+                        .weight(1f)
                         .height(42.dp)
                         .clip(CircleShape)
                         .background(
@@ -2674,7 +2741,7 @@ private fun SlideIndianMemeWrap(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         InstagramGlyph(size = 15.dp, tint = Color.White)
                         Text(
@@ -2685,36 +2752,36 @@ private fun SlideIndianMemeWrap(
                         )
                     }
                 }
+
                 Box(
                     modifier = Modifier
-                        .weight(0.8f)
-                        .height(42.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFFFD166))
                         .clickable(enabled = !isExporting, onClick = onSaveMeme),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Save",
-                        color = Color(0xFF140D0B),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black
+                    Icon(
+                        painter = painterResource(id = R.drawable.download),
+                        contentDescription = "Save Meme",
+                        tint = Color(0xFF140D0B),
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+
                 Box(
                     modifier = Modifier
-                        .weight(0.8f)
-                        .height(42.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(0x30FFFFFF))
+                        .background(Color(0x28FFFFFF))
                         .clickable(enabled = !isExporting, onClick = onShareMore),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "More",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black
+                    Icon(
+                        painter = painterResource(id = R.drawable.share_social),
+                        contentDescription = "Share to Other Apps",
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
