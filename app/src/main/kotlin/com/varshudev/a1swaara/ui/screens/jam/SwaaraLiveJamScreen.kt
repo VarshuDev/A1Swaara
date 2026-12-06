@@ -77,6 +77,8 @@ import com.varshudev.a1swaara.cloud.JamQueueItem
 import com.varshudev.a1swaara.cloud.JamRoomState
 import com.varshudev.a1swaara.cloud.JamVibe
 import com.varshudev.a1swaara.cloud.SwaaraJamEngine
+import com.varshudev.a1swaara.cloud.SwaaraSoundVibe
+import com.varshudev.a1swaara.utils.toast
 import com.varshudev.a1swaara.ui.components.SwaaraAddMusicToJamSheet
 import com.varshudev.a1swaara.ui.components.SwaaraColors
 import com.varshudev.a1swaara.ui.components.SwaaraDedicationBanner
@@ -106,6 +108,7 @@ fun SwaaraLiveJamScreen(
 
     var showDedicationDialog by remember { mutableStateOf(false) }
     var showAddMusicSheet by remember { mutableStateOf(false) }
+    var showGuessGameInJam by remember { mutableStateOf(false) }
 
     val activeDedication = dedications.firstOrNull()
 
@@ -126,6 +129,23 @@ fun SwaaraLiveJamScreen(
     if (showAddMusicSheet && currentRoom != null) {
         SwaaraAddMusicToJamSheet(
             onDismiss = { showAddMusicSheet = false }
+        )
+    }
+
+    if (showGuessGameInJam && currentRoom != null) {
+        val jamPool = remember(queue) {
+            queue.map { q ->
+                com.varshudev.a1swaara.game.GuessTrackCandidate(
+                    songId = q.songId,
+                    title = q.title,
+                    artist = q.artist,
+                    artworkUrl = q.artworkUrl
+                )
+            }
+        }
+        com.varshudev.a1swaara.ui.screens.game.SwaaraGuessGameDialog(
+            extraPool = jamPool,
+            onDismiss = { showGuessGameInJam = false }
         )
     }
 
@@ -494,27 +514,77 @@ fun SwaaraLiveJamScreen(
                                 }
                             }
                         } else {
-                            // Listener View: In-Sync Indicator
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(SwaaraColors.ElevatedSurface)
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(if (room.isPlaying) SwaaraColors.Cyan else SwaaraColors.SecondaryText)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (room.isPlaying) "In Lockstep Sync with Host Playback" else "Host Playback Paused",
-                                        color = if (room.isPlaying) SwaaraColors.Cyan else SwaaraColors.SecondaryText,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                            // Listener View: In-Sync Indicator + 1-Tap Steal Host Sound Vibe
+                            val hostVibe = room.hostVibeSnapshot
+                            val activeStolenVibe by SwaaraSoundVibe.activeStolenLabel.collectAsState()
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(SwaaraColors.ElevatedSurface)
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(if (room.isPlaying) SwaaraColors.Cyan else SwaaraColors.SecondaryText)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (room.isPlaying) "In Lockstep Sync with Host Playback" else "Host Playback Paused",
+                                            color = if (room.isPlaying) SwaaraColors.Cyan else SwaaraColors.SecondaryText,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                if (hostVibe != null) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(SwaaraColors.Magenta.copy(alpha = 0.22f))
+                                                .border(1.dp, SwaaraColors.Magenta, CircleShape)
+                                                .clickable {
+                                                    SwaaraSoundVibe.applyVibe(hostVibe, player = player, saveRestorePoint = true)
+                                                    context.toast("Matched Host Vibe: ${hostVibe.presetName} ⚡")
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = "⚡ Steal Host Vibe: ${hostVibe.presetName}",
+                                                color = Color.White,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        if (!activeStolenVibe.isNullOrBlank()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(SwaaraColors.ElevatedSurface)
+                                                    .clickable {
+                                                        SwaaraSoundVibe.restorePrevious(player = player)
+                                                        context.toast("Restored your previous sound")
+                                                    }
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Undo",
+                                                    color = SwaaraColors.Cyan,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -577,20 +647,41 @@ fun SwaaraLiveJamScreen(
                             fontWeight = FontWeight.Bold
                         )
 
-                        // + Add Songs Button
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(SwaaraColors.Magenta)
-                                .clickable { showAddMusicSheet = true }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        // + Add Songs Button + Play Guess the Drop
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "+ Add Songs",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SwaaraColors.Cyan.copy(alpha = 0.2f))
+                                    .border(1.dp, SwaaraColors.Cyan.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                    .clickable { showGuessGameInJam = true }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Guess Game",
+                                    color = SwaaraColors.Cyan,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(SwaaraColors.Magenta)
+                                    .clickable { showAddMusicSheet = true }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "+ Add Songs",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -779,28 +870,28 @@ fun SwaaraLiveJamScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val vibeList = listOf(
-                        "Fire" to Color(0xFFFF5722),
-                        "Boom" to SwaaraColors.Magenta,
-                        "Bass" to SwaaraColors.Cyan,
-                        "Vibe" to SwaaraColors.Violet,
-                        "Love" to Color(0xFFFF2A6D)
+                        Triple("FIRE", "🔥 Fire", Color(0xFFFF5722)),
+                        Triple("BOOM", "💥 Boom", SwaaraColors.Magenta),
+                        Triple("BASS", "🔊 Bass", SwaaraColors.Cyan),
+                        Triple("VIBE", "💜 Vibe", SwaaraColors.Violet),
+                        Triple("LOVE", "😭 Feels", Color(0xFFFF2A6D))
                     )
 
-                    vibeList.forEach { (type, color) ->
+                    vibeList.forEach { (key, displayLabel, color) ->
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(color.copy(alpha = 0.15f))
+                                .background(color.copy(alpha = 0.16f))
                                 .clickable {
-                                    SwaaraJamEngine.sendVibe(context, type.uppercase())
+                                    SwaaraJamEngine.sendVibe(context, key)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
                             Text(
-                                text = type,
+                                text = displayLabel,
                                 color = color,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -1086,11 +1177,11 @@ fun FloatingVibeBadge(vibe: JamVibe) {
         val scale = if (progress < 0.3f) 0.6f + (progress / 0.3f) * 0.5f else 1.1f - (progress - 0.3f) * 0.25f
 
         val (accentColor, label) = when (vibe.vibeType.uppercase()) {
-            "FIRE" -> Color(0xFFFF5722) to "FIRE"
-            "BOOM" -> SwaaraColors.Magenta to "BOOM"
-            "BASS" -> SwaaraColors.Cyan to "BASS"
-            "LOVE" -> Color(0xFFFF2A6D) to "LOVE"
-            else -> SwaaraColors.Violet to "VIBE"
+            "FIRE" -> Color(0xFFFF5722) to "🔥 FIRE"
+            "BOOM" -> SwaaraColors.Magenta to "💥 BOOM"
+            "BASS" -> SwaaraColors.Cyan to "🔊 BASS"
+            "LOVE" -> Color(0xFFFF2A6D) to "😭 FEELS"
+            else -> SwaaraColors.Violet to "💜 VIBE"
         }
 
         Box(

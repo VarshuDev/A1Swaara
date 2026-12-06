@@ -40,7 +40,10 @@ import com.varshudev.a1swaara.cloud.TrendingSong
 fun SwaaraCommunityShelf(
     songs: List<TrendingSong>,
     onSongClick: (TrendingSong) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStealVibeClick: ((TrendingSong) -> Unit)? = null,
+    activeStolenLabel: String? = null,
+    onRestoreVibeClick: (() -> Unit)? = null
 ) {
     if (songs.isEmpty()) return
 
@@ -75,7 +78,7 @@ fun SwaaraCommunityShelf(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Live Leaderboard",
+                        text = "Live Listening Pulse",
                         fontSize = 17.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = SwaaraPrimaryText
@@ -83,10 +86,27 @@ fun SwaaraCommunityShelf(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Most played songs across all A1 Swaara listeners right now",
+                    text = "Tap a vibe chip to steal a listener's exact sound preset",
                     fontSize = 12.sp,
                     color = SwaaraSecondaryText
                 )
+            }
+            if (!activeStolenLabel.isNullOrBlank() && onRestoreVibeClick != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(SwaaraCyan.copy(alpha = 0.18f))
+                        .border(1.dp, SwaaraCyan, CircleShape)
+                        .clickable(onClick = onRestoreVibeClick)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "Restore Sound",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SwaaraCyan
+                    )
+                }
             }
         }
 
@@ -99,7 +119,10 @@ fun SwaaraCommunityShelf(
             items(songs) { song ->
                 CommunitySongCard(
                     song = song,
-                    onClick = { onSongClick(song) }
+                    onClick = { onSongClick(song) },
+                    onStealVibe = if (song.vibeSnapshot != null && onStealVibeClick != null) {
+                        { onStealVibeClick(song) }
+                    } else null
                 )
             }
         }
@@ -109,7 +132,8 @@ fun SwaaraCommunityShelf(
 @Composable
 private fun CommunitySongCard(
     song: TrendingSong,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onStealVibe: (() -> Unit)? = null
 ) {
     val playsFormatted = when {
         song.playCount >= 1000 -> "${song.playCount / 1000}K plays"
@@ -194,5 +218,29 @@ private fun CommunitySongCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+
+        val label = song.vibeLabel?.takeIf { it.isNotBlank() }
+        if (label != null && onStealVibe != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(SwaaraMagenta.copy(alpha = 0.16f))
+                    .border(1.dp, SwaaraMagenta.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .clickable(onClick = onStealVibe)
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "⚡ $label",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

@@ -180,6 +180,8 @@ class MainActivity : ComponentActivity(), MonetColorsChangedListener {
         lifecycleScope.launch(Dispatchers.IO) {
             com.varshudev.a1swaara.notifications.SwaaraNotificationStore.initialize(this@MainActivity)
             com.varshudev.a1swaara.cloud.SwaaraPushNotificationEngine.checkAndPostNotifications(this@MainActivity)
+            com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.initialize(this@MainActivity)
+            com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.evaluateUnlocks(this@MainActivity)
         }
     }
 
@@ -225,6 +227,8 @@ class MainActivity : ComponentActivity(), MonetColorsChangedListener {
         lifecycleScope.launch(Dispatchers.IO) {
             com.varshudev.a1swaara.notifications.SwaaraNotificationStore.initialize(this@MainActivity)
             com.varshudev.a1swaara.cloud.SwaaraPushNotificationEngine.checkAndPostNotifications(this@MainActivity)
+            com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.initialize(this@MainActivity)
+            com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.evaluateUnlocks(this@MainActivity)
         }
 
         // Auto-Sync Library Observer: Schedules debounced cloud backup when favorites change
@@ -539,7 +543,42 @@ fun handleUrl(
                 artistRoute.ensureGlobal(channelId)
             }
 
+            "capsule" -> {
+                val capCode = uri.getQueryParameter("code")
+                    ?: uri.lastPathSegment?.takeIf { it != "capsule" }
+                if (!capCode.isNullOrBlank()) {
+                    val res = com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.redeemCapsuleCode(context, capCode)
+                    withContext(Dispatchers.Main) {
+                        when (res) {
+                            is com.varshudev.a1swaara.cloud.CapsuleRedeemResult.AddedLocked ->
+                                context.toast("Time Capsule ${res.capsule.code} saved • ${res.statusLabel}")
+                            is com.varshudev.a1swaara.cloud.CapsuleRedeemResult.UnlockedNow ->
+                                context.toast("Time Capsule ${res.capsule.code} unlocked!")
+                            is com.varshudev.a1swaara.cloud.CapsuleRedeemResult.NotFound ->
+                                context.toast("Capsule ${res.code} not found")
+                        }
+                    }
+                }
+            }
+
             else -> when {
+                uri.host == "capsule" -> {
+                    val capCode = uri.getQueryParameter("code") ?: uri.pathSegments.firstOrNull()
+                    if (!capCode.isNullOrBlank()) {
+                        val res = com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.redeemCapsuleCode(context, capCode)
+                        withContext(Dispatchers.Main) {
+                            when (res) {
+                                is com.varshudev.a1swaara.cloud.CapsuleRedeemResult.AddedLocked ->
+                                    context.toast("Time Capsule ${res.capsule.code} saved • ${res.statusLabel}")
+                                is com.varshudev.a1swaara.cloud.CapsuleRedeemResult.UnlockedNow ->
+                                    context.toast("Time Capsule ${res.capsule.code} unlocked!")
+                                is com.varshudev.a1swaara.cloud.CapsuleRedeemResult.NotFound ->
+                                    context.toast("Capsule ${res.code} not found")
+                            }
+                        }
+                    }
+                    null
+                }
                 path == "watch" -> uri.getQueryParameter("v")
                 path == "song" -> uri.getQueryParameter("id") ?: uri.lastPathSegment?.takeIf { it != "song" }
                 path == "s" || path == "track" -> uri.lastPathSegment?.takeIf { it != path }

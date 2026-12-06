@@ -10,7 +10,9 @@ data class TrendingSong(
     val artist: String,
     val artworkUrl: String?,
     val playCount: Long,
-    val rank: Int = 0
+    val rank: Int = 0,
+    val vibeLabel: String? = null,
+    val vibeSnapshot: SoundVibeSnapshot? = null
 )
 
 /**
@@ -27,7 +29,8 @@ object SwaaraCommunityCharts {
         songId: String,
         title: String,
         artist: String,
-        artworkUrl: String?
+        artworkUrl: String?,
+        vibeSnapshot: SoundVibeSnapshot? = null
     ) = withContext(Dispatchers.IO) {
         if (songId.isBlank()) return@withContext
         try {
@@ -36,7 +39,7 @@ object SwaaraCommunityCharts {
             val currentPlays = (existing?.get("playCount") as? Number)?.toLong() ?: 0L
             val newPlays = currentPlays + 1L
 
-            val data = mapOf(
+            val data = mutableMapOf<String, Any?>(
                 "songId" to songId,
                 "title" to title,
                 "artist" to artist,
@@ -44,6 +47,10 @@ object SwaaraCommunityCharts {
                 "playCount" to newPlays,
                 "lastPlayed" to System.currentTimeMillis()
             )
+            if (vibeSnapshot != null) {
+                data["vibeLabel"] = vibeSnapshot.presetName
+                data["vibeSnapshot"] = SwaaraSoundVibe.toFirestoreMap(vibeSnapshot)
+            }
             SwaaraCloudConfig.setDocument(docPath, data)
         } catch (e: Exception) {
             Log.e(TAG, "Error reporting play for $songId", e)
@@ -67,12 +74,17 @@ object SwaaraCommunityCharts {
                 val artist = fields["artist"] as? String ?: "Unknown"
                 val artworkUrl = fields["artworkUrl"] as? String
                 val playCount = (fields["playCount"] as? Number)?.toLong() ?: 1L
+                val parsedVibe = SwaaraSoundVibe.fromFirestoreMap(fields["vibeSnapshot"] as? Map<*, *>)
+                val vibeLabel = (fields["vibeLabel"] as? String)?.takeIf { it.isNotBlank() }
+                    ?: parsedVibe?.presetName
                 TrendingSong(
                     songId = songId,
                     title = title,
                     artist = artist,
                     artworkUrl = artworkUrl,
-                    playCount = playCount
+                    playCount = playCount,
+                    vibeLabel = vibeLabel,
+                    vibeSnapshot = parsedVibe
                 )
             }.sortedByDescending { it.playCount }
                 .take(limit)

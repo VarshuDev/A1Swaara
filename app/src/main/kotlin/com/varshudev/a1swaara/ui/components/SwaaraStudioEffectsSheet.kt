@@ -27,8 +27,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -358,7 +360,125 @@ fun SwaaraStudioEffectsSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // 3D Stage Tilt & Live DJ Auto-Blend Controls
+            val stageTiltEnabled by PlayerPreferences.spatialStageTiltEnabledProperty.stateFlow.collectAsState()
+            val djBlendEnabled by PlayerPreferences.djAutoBlendEnabledProperty.stateFlow.collectAsState()
+            val crossfadeSeconds by PlayerPreferences.crossfadeDurationSecondsProperty.stateFlow.collectAsState()
+
+            Text(
+                text = "Stage & Live DJ Transition",
+                color = SwaaraPrimaryText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (stageTiltEnabled) SwaaraCyan.copy(alpha = 0.22f) else SwaaraElevatedSurface)
+                        .border(
+                            1.dp,
+                            if (stageTiltEnabled) SwaaraCyan else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable {
+                            val next = !stageTiltEnabled
+                            PlayerPreferences.spatialStageTiltEnabled = next
+                            context.toast(if (next) "3D Stage Tilt enabled" else "3D Stage Tilt off")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = if (stageTiltEnabled) "3D Stage Tilt ✓" else "3D Stage Tilt",
+                            color = if (stageTiltEnabled) Color.White else SwaaraPrimaryText,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Tilt phone to shift stage",
+                            color = SwaaraSecondaryText,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (djBlendEnabled) SwaaraMagenta.copy(alpha = 0.22f) else SwaaraElevatedSurface)
+                        .border(
+                            1.dp,
+                            if (djBlendEnabled) SwaaraMagenta else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable {
+                            val next = !djBlendEnabled
+                            PlayerPreferences.djAutoBlendEnabled = next
+                            if (next && PlayerPreferences.crossfadeDurationSeconds <= 0) {
+                                PlayerPreferences.crossfadeDurationSeconds = 6
+                            }
+                            context.toast(if (next) "Live DJ Auto-Blend active" else "Live DJ Auto-Blend off")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = if (djBlendEnabled) "DJ Blender ✓" else "DJ Blender",
+                            color = if (djBlendEnabled) Color.White else SwaaraPrimaryText,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Bass cut + tempo mix",
+                            color = SwaaraSecondaryText,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                }
+            }
+
+            if (djBlendEnabled || crossfadeSeconds > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(0 to "Off", 4 to "4s", 6 to "6s", 8 to "8s", 12 to "12s").forEach { (sec, label) ->
+                        val active = crossfadeSeconds == sec
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) SwaaraMagenta else SwaaraElevatedSurface)
+                                .clickable {
+                                    PlayerPreferences.crossfadeDurationSeconds = sec
+                                    if (sec == 0) PlayerPreferences.djAutoBlendEnabled = false
+                                }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) Color.White else SwaaraSecondaryText,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

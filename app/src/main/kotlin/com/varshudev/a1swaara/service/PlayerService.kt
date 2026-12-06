@@ -573,6 +573,7 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
 
         com.varshudev.a1swaara.player.SwaaraCrossfadeEngine.startCrossfadeMonitor(coroutineScope, player)
+        com.varshudev.a1swaara.player.SwaaraLoopCounter.startHookMonitor(coroutineScope, player)
         startJamPlaybackCoordinator()
     }
 
@@ -749,6 +750,7 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
             val artistName = mediaItem.mediaMetadata.artist?.toString() ?: ""
             val songTitle = mediaItem.mediaMetadata.title?.toString() ?: ""
             val artworkUrl = mediaItem.mediaMetadata.artworkUri?.toString()
+            val vibeSnapshot = com.varshudev.a1swaara.cloud.SwaaraSoundVibe.captureCurrent()
             coroutineScope.launch(Dispatchers.IO) {
                 com.varshudev.a1swaara.cloud.SwaaraTopListenerManager.recordListen(
                     this@PlayerService,
@@ -759,8 +761,10 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
                     mediaItem.mediaId,
                     songTitle,
                     artistName,
-                    artworkUrl
+                    artworkUrl,
+                    vibeSnapshot = vibeSnapshot
                 )
+                com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine.evaluateUnlocks(this@PlayerService)
             }
         }
     }
@@ -768,8 +772,11 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
             com.varshudev.a1swaara.player.SwaaraLoopCounter.onRepeatCycle(player)
-        } else if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
-            com.varshudev.a1swaara.player.SwaaraLoopCounter.clear()
+        } else {
+            com.varshudev.a1swaara.player.SwaaraLoopCounter.clearHookWindow()
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                com.varshudev.a1swaara.player.SwaaraLoopCounter.clear()
+            }
         }
 
         com.varshudev.a1swaara.player.SwaaraCrossfadeEngine.onTrackTransition(coroutineScope, player)
@@ -1315,16 +1322,19 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
 
         val activeJam = com.varshudev.a1swaara.cloud.SwaaraJamEngine.currentRoom.value
-        if (activeJam?.isHost == true && player.currentMediaItem != null) {
-            val item = player.currentMediaItem!!
+        val item = player.currentMediaItem
+        if (activeJam?.isHost == true && item != null) {
+            // Capture ExoPlayer state on the main thread before dispatching the Live Jam sync on IO
+            val isPlayingSnapshot = player.isPlaying
+            val positionSnapshot = player.currentPosition
             coroutineScope.launch(Dispatchers.IO) {
                 com.varshudev.a1swaara.cloud.SwaaraJamEngine.updatePlayback(
                     songId = item.mediaId,
                     title = item.mediaMetadata.title?.toString() ?: "",
                     artist = item.mediaMetadata.artist?.toString() ?: "",
                     artworkUrl = item.mediaMetadata.artworkUri?.toString(),
-                    isPlaying = player.isPlaying,
-                    positionMs = player.currentPosition
+                    isPlaying = isPlayingSnapshot,
+                    positionMs = positionSnapshot
                 )
             }
         }

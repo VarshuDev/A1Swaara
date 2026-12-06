@@ -106,6 +106,7 @@ import com.varshudev.a1swaara.ui.screens.searchRoute
 import androidx.compose.ui.text.style.TextAlign
 import java.util.Calendar
 import com.varshudev.a1swaara.cloud.SwaaraCommunityCharts
+import com.varshudev.a1swaara.cloud.SwaaraSoundVibe
 import com.varshudev.a1swaara.cloud.TrendingSong
 import com.varshudev.a1swaara.cloud.SwaaraJamEngine
 import com.varshudev.a1swaara.cloud.JamRoomState
@@ -1218,12 +1219,27 @@ fun SwaaraHomeScreen(
                 )
             }
 
-            // A1 Swaara Community Charts Shelf (Live Crowdsourced Leaderboard)
+            // A1 Swaara Community Charts Shelf (Live Listening Pulse + Vibe Teleport)
             if (communitySongs.isNotEmpty()) {
+                val activeStolenVibe by SwaaraSoundVibe.activeStolenLabel.collectAsState()
                 SwaaraCommunityShelf(
                     songs = communitySongs,
                     onSongClick = { song ->
                         playSongWithInfiniteRadio(song.songId, song.title, song.artist, song.artworkUrl)
+                    },
+                    onStealVibeClick = { song ->
+                        val vibe = song.vibeSnapshot
+                        if (vibe != null) {
+                            SwaaraSoundVibe.applyVibe(vibe, player = binder?.player, saveRestorePoint = true)
+                            context.toast("Stole vibe: ${vibe.presetName} ⚡")
+                        }
+                        playSongWithInfiniteRadio(song.songId, song.title, song.artist, song.artworkUrl)
+                    },
+                    activeStolenLabel = activeStolenVibe,
+                    onRestoreVibeClick = {
+                        if (SwaaraSoundVibe.restorePrevious(player = binder?.player)) {
+                            context.toast("Restored your previous sound preset")
+                        }
                     }
                 )
             }

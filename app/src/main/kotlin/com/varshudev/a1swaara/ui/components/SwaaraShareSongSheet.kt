@@ -47,6 +47,7 @@ fun SwaaraShareSongSheet(
     artworkUrl: String?,
     videoId: String?,
     onOpenStoryCreator: () -> Unit,
+    onOpenTimeCapsule: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -271,6 +272,41 @@ fun SwaaraShareSongSheet(
                         color = SwaaraSecondaryText,
                         fontSize = 12.sp
                     )
+                }
+            }
+
+            if (onOpenTimeCapsule != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            onDismiss()
+                            onOpenTimeCapsule()
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.alarm),
+                        contentDescription = null,
+                        tint = Color(0xFFFFC857),
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Seal in Time Capsule",
+                            color = SwaaraPrimaryText,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "Lock this song & a secret note for a future date, play count, or streak",
+                            color = SwaaraSecondaryText,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
 

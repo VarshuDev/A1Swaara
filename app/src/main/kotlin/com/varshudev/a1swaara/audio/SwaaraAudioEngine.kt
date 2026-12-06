@@ -73,6 +73,12 @@ object SwaaraAudioEngine {
     @Volatile
     private var virtualizer: Virtualizer? = null
 
+    @Volatile
+    private var transientTiltBoost: Float = 0f
+
+    @Volatile
+    private var transientTransitionEqDb: Float = 0f
+
     fun initialize(context: Context) {
         if (sharedPrefs != null) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -166,6 +172,10 @@ object SwaaraAudioEngine {
                     levels[3] = (levels[3] - 7f).coerceIn(-12f, 10f)
                 }
 
+                if (transientTransitionEqDb != 0f && levels.isNotEmpty()) {
+                    levels[0] = (levels[0] + transientTransitionEqDb).coerceIn(-12f, 10f)
+                }
+
                 val numBands = eq.numberOfBands.toInt()
 
                 for (i in 0 until minOf(numBands, levels.size)) {
@@ -185,10 +195,36 @@ object SwaaraAudioEngine {
 
         if (vz != null) {
             runCatching {
-                vz.enabled = _isEqEnabled.value || _isBoomActive.value
-                val strength = if (_isBoomActive.value) 950 else _virtualizerLevel.value.toInt()
-                vz.setStrength(strength.coerceIn(0, 1000).toShort())
+                vz.enabled = _isEqEnabled.value || _isBoomActive.value || transientTiltBoost > 0f
+                val baseStrength = if (_isBoomActive.value) 950 else _virtualizerLevel.value.toInt()
+                val boostedStrength = (baseStrength + transientTiltBoost.toInt()).coerceIn(0, 1000)
+                vz.setStrength(boostedStrength.toShort())
             }
+        }
+    }
+
+    /** Temporarily widens 3D Virtualizer stage depth during gyroscope tilt without overwriting saved settings. */
+    fun setDynamicVirtualizerBoost(boostDelta: Float) {
+        val clamped = boostDelta.coerceIn(0f, 350f)
+        transientTiltBoost = clamped
+        val vz = virtualizer ?: return
+        runCatching {
+            vz.enabled = _isEqEnabled.value || _isBoomActive.value || clamped > 0f
+            val baseStrength = if (_isBoomActive.value) 950 else _virtualizerLevel.value.toInt()
+            vz.setStrength((baseStrength + clamped.toInt()).coerceIn(0, 1000).toShort())
+        }
+    }
+
+    /** Temporarily shapes 60 Hz sub-bass during Live DJ Auto-Blend without altering saved EQ presets. */
+    fun setTransientTransitionEq(lowCutDb: Float) {
+        transientTransitionEqDb = lowCutDb.coerceIn(-10f, 4f)
+        applyActiveSettingsToHardware()
+    }
+
+    fun clearTransientTransitionEq() {
+        if (transientTransitionEqDb != 0f) {
+            transientTransitionEqDb = 0f
+            applyActiveSettingsToHardware()
         }
     }
 

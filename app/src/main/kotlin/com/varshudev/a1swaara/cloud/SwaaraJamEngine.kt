@@ -34,7 +34,8 @@ data class JamRoomState(
     val isPublic: Boolean,
     val allowDedications: Boolean,
     val activeListenersCount: Int,
-    val isHost: Boolean = false
+    val isHost: Boolean = false,
+    val hostVibeSnapshot: SoundVibeSnapshot? = null
 )
 
 data class JamDedication(
@@ -333,6 +334,7 @@ object SwaaraJamEngine {
             "allow_dedications" to allowDedications,
             "activeListenersCount" to 1,
             "active_listeners_count" to 1,
+            "hostVibe" to SwaaraSoundVibe.toFirestoreMap(SwaaraSoundVibe.captureCurrent()),
             "queue" to emptyList<Map<String, Any?>>(),
             "dedications" to emptyList<Map<String, Any?>>(),
             "vibes" to emptyList<Map<String, Any?>>()
@@ -387,7 +389,8 @@ object SwaaraJamEngine {
             isPublic = isPublic,
             allowDedications = allowDedications,
             activeListenersCount = 1,
-            isHost = true
+            isHost = true,
+            hostVibeSnapshot = SwaaraSoundVibe.captureCurrent()
         )
         _currentRoom.value = state
         _activeQueue.value = emptyList()
@@ -453,7 +456,8 @@ object SwaaraJamEngine {
             isPublic = doc.optBool("isPublic", "is_public", default = true),
             allowDedications = doc.optBool("allowDedications", "allow_dedications", default = true),
             activeListenersCount = newListenersCount,
-            isHost = isHost
+            isHost = isHost,
+            hostVibeSnapshot = SwaaraSoundVibe.fromFirestoreMap(doc["hostVibe"] as? Map<*, *>)
         )
 
         // Parse embedded sub-collections
@@ -536,7 +540,8 @@ object SwaaraJamEngine {
             "positionMs" to positionMs,
             "playbackUpdatedAt" to nowMs,
             "playback_updated_at" to nowMs,
-            "updatedAt" to nowMs
+            "updatedAt" to nowMs,
+            "hostVibe" to SwaaraSoundVibe.toFirestoreMap(SwaaraSoundVibe.captureCurrent())
         )
 
         SwaaraCloudConfig.setDocument("jam_rooms/${room.roomCode}", updateMap)
@@ -872,7 +877,8 @@ object SwaaraJamEngine {
                                 isPlaying = doc.optBool("isPlaying", "is_playing", default = false),
                                 playbackPositionMs = doc.optLong("playbackPositionMs", "playback_position_ms", "positionMs", default = 0L),
                                 playbackUpdatedAt = updatedAtMs,
-                                activeListenersCount = doc.optInt("activeListenersCount", "active_listeners_count", default = 1)
+                                activeListenersCount = doc.optInt("activeListenersCount", "active_listeners_count", default = 1),
+                                hostVibeSnapshot = SwaaraSoundVibe.fromFirestoreMap(doc["hostVibe"] as? Map<*, *>)
                             )
                             parseEmbeddedCollections(doc, roomCode)
                         } else {

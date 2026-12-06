@@ -205,6 +205,12 @@
                 <data
                     android:host="auth-callback"
                     android:scheme="a1swaara" />
+                <data
+                    android:host="capsule"
+                    android:scheme="a1swaara" />
+                <data
+                    android:host="capsule"
+                    android:scheme="swaara" />
             </intent-filter>
 
             <intent-filter>
@@ -220,6 +226,10 @@
                 <data
                     android:host="a1swaara.vercel.app"
                     android:pathPrefix="/song"
+                    android:scheme="https" />
+                <data
+                    android:host="a1swaara.vercel.app"
+                    android:pathPrefix="/capsule"
                     android:scheme="https" />
                 <data
                     android:host="a1swaara.vercel.app"

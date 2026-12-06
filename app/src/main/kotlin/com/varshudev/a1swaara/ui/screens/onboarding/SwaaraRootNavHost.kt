@@ -33,8 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.varshudev.a1swaara.LocalPlayerServiceBinder
+import com.varshudev.a1swaara.cloud.SwaaraTimeCapsuleEngine
 import com.varshudev.a1swaara.preferences.DataPreferences
+import com.varshudev.a1swaara.ui.components.SwaaraTimeCapsuleRevealDialog
 import com.varshudev.a1swaara.ui.screens.SwaaraAppShell
+import com.varshudev.a1swaara.utils.playTrackWithService
 import com.varshudev.a1swaara.updater.SwaaraForceUpdateDialog
 import com.varshudev.a1swaara.updater.SwaaraPackageInstaller
 import com.varshudev.a1swaara.updater.SwaaraUpdateManager
@@ -66,6 +70,8 @@ fun SwaaraRootNavHost() {
     val isUpdateAvailable by SwaaraUpdateManager.isUpdateAvailable.collectAsStateWithLifecycle()
     val downloadState by SwaaraUpdateManager.downloadState.collectAsStateWithLifecycle()
     val pendingConfirmIntent by SwaaraPackageInstaller.pendingConfirmIntent.collectAsStateWithLifecycle()
+    val pendingCapsuleReveal by SwaaraTimeCapsuleEngine.pendingUnlockReveal.collectAsStateWithLifecycle()
+    val binder = LocalPlayerServiceBinder.current
     val coroutineScope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(true) }
 
@@ -136,6 +142,26 @@ fun SwaaraRootNavHost() {
                     // Only enforce online lockout when a manifest explicitly requires a forced update
                     SwaaraUpdateManager.setMandatoryLock(updateInfo?.forceUpdate == true)
                 }
+            )
+        }
+
+        // Secret Time Capsule Unlock Celebration Modal
+        val activeCapsule = pendingCapsuleReveal
+        if (activeCapsule != null && destination == SwaaraNavDestination.MainShell && !shouldShowUpdateModal) {
+            SwaaraTimeCapsuleRevealDialog(
+                capsule = activeCapsule,
+                onPlayCapsule = { cap ->
+                    playTrackWithService(
+                        context = context,
+                        binder = binder,
+                        videoId = cap.songId,
+                        title = cap.songTitle,
+                        artist = cap.artistName,
+                        thumbnailUrl = cap.artworkUrl,
+                        durationText = null
+                    )
+                },
+                onDismiss = { SwaaraTimeCapsuleEngine.dismissRevealDialog() }
             )
         }
 

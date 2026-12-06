@@ -833,6 +833,9 @@ interface Database {
     @Query("SELECT COUNT (*) FROM Event")
     fun eventsCountNow(): Int
 
+    @Query("SELECT COUNT (*) FROM Event WHERE songId = :songId")
+    suspend fun songPlayCount(songId: String): Int
+
     @Query("DELETE FROM Event")
     fun clearEvents()
 

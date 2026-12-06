@@ -6,6 +6,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -42,12 +45,25 @@ import com.varshudev.a1swaara.wrapped.WrappedIndianMemeTemplate
 import com.varshudev.a1swaara.wrapped.WrappedMemeCardStyle
 import com.varshudev.a1swaara.wrapped.WrappedMemeMood
 import com.varshudev.a1swaara.wrapped.WrappedPosterEdition
+import app.a1swaara.providers.lrclib.LrcParser
+import app.a1swaara.providers.lrclib.toLrcFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
 import java.nio.ByteBuffer
+
+enum class StoryArtDirection(val id: String, val chipLabel: String, val accentInt: Int) {
+    CELLULOID("noir", "01 · CELLULOID", 0xFFDFA75D.toInt()),
+    PAPER_SLEEVE("press", "02 · PAPER SLEEVE", 0xFFB63E32.toInt()),
+    SIDE_B("tape", "03 · SIDE B", 0xFFD3B64F.toInt())
+}
+
+data class SyncedLyricLine(
+    val timeMs: Long,
+    val text: String
+)
 
 object SwaaraStoryExporter {
     private const val TAG = "SwaaraStoryExporter"
@@ -133,143 +149,390 @@ object SwaaraStoryExporter {
         return output
     }
 
-    /** Generates the 720x1280 Story Card bitmap */
+    fun parseSyncedLyrics(rawSynced: String?): List<SyncedLyricLine> {
+        if (rawSynced.isNullOrBlank()) return emptyList()
+        val lrc = runCatching { LrcParser.parse(rawSynced)?.toLrcFile() }.getOrNull() ?: return emptyList()
+        return lrc.lines
+            .entries
+            .sortedBy { it.key }
+            .mapNotNull { (ms, text) ->
+                val clean = text.trim()
+                if (clean.isEmpty()) null else SyncedLyricLine(ms, clean)
+            }
+    }
+
+    fun resolveLyricAtTime(lines: List<SyncedLyricLine>, timeMs: Long): SyncedLyricLine? {
+        if (lines.isEmpty()) return null
+        var best: SyncedLyricLine? = null
+        for (line in lines) {
+            if (line.timeMs <= timeMs) best = line else break
+        }
+        return best ?: lines.firstOrNull()
+    }
+
+    fun extractDominantGlowColor(rawBitmap: Bitmap?): Int {
+        if (rawBitmap == null || rawBitmap.isRecycled) return 0xFFB7692F.toInt()
+        val sample = Bitmap.createScaledBitmap(ensureSoftwareBitmap(rawBitmap), 24, 24, true)
+        var rSum = 0L
+        var gSum = 0L
+        var bSum = 0L
+        var count = 0L
+        for (y in 0 until sample.height step 2) {
+            for (x in 0 until sample.width step 2) {
+                val p = sample.getPixel(x, y)
+                if (Color.alpha(p) < 100) continue
+                val r = Color.red(p)
+                val g = Color.green(p)
+                val b = Color.blue(p)
+                if (maxOf(r, g, b) > 246 && minOf(r, g, b) > 228) continue
+                rSum += r
+                gSum += g
+                bSum += b
+                count++
+            }
+        }
+        if (sample !== rawBitmap) sample.recycle()
+        return if (count > 0L) {
+            Color.rgb((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+        } else {
+            0xFFB7692F.toInt()
+        }
+    }
+
+    private fun formatSecLabel(seconds: Int): String {
+        val m = seconds / 60
+        val s = seconds % 60
+        return String.format("%d:%02d", m, s)
+    }
+
+    private suspend fun renderEditorialStoryBackdrop(
+        context: Context,
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        title: String,
+        artist: String,
+        artworkUrl: String?,
+        artDirection: StoryArtDirection,
+        dspLabel: String,
+        snippetStartSec: Float,
+        durationSeconds: Int
+    ) {
+        val rawArtwork = loadArtworkBitmap(context, artworkUrl)
+        val glowColor = extractDominantGlowColor(rawArtwork)
+        val w = width.toFloat()
+        val h = height.toFloat()
+
+        when (artDirection) {
+            StoryArtDirection.CELLULOID -> {
+                // Warm ink-black background + artwork-sampled glow wash
+                canvas.drawColor(0xFF171610.toInt())
+                if (rawArtwork != null) {
+                    val cropSize = minOf(rawArtwork.width, rawArtwork.height)
+                    val srcRect = Rect(
+                        (rawArtwork.width - cropSize) / 2,
+                        (rawArtwork.height - cropSize) / 2,
+                        (rawArtwork.width + cropSize) / 2,
+                        (rawArtwork.height + cropSize) / 2
+                    )
+                    // Full-bleed cover with quiet saturation & top-to-bottom dark gradient scrim
+                    val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.86f) })
+                    }
+                    canvas.drawBitmap(rawArtwork, srcRect, RectF(0f, 0f, w, h * 0.78f), photoPaint)
+                }
+
+                // Tucked vinyl disc peeking on upper-right edge
+                val vinylCx = w * 1.02f
+                val vinylCy = h * 0.31f
+                val vinylRadius = w * 0.28f
+                val vinylPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A1813.toInt() }
+                canvas.drawCircle(vinylCx, vinylCy, vinylRadius, vinylPaint)
+                val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f
+                    color = 0x33FFFFFF.toInt()
+                }
+                canvas.drawCircle(vinylCx, vinylCy, vinylRadius * 0.72f, groovePaint)
+                val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDFA75D.toInt() }
+                canvas.drawCircle(vinylCx, vinylCy, vinylRadius * 0.32f, hubPaint)
+
+                // Dark scrim + dominant artwork radial glow
+                val scrimPaint = Paint().apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, h,
+                        intArrayOf(0x18110F0C.toInt(), 0x45110F0C.toInt(), 0xCC110F0C.toInt(), 0xFF110F0C.toInt()),
+                        floatArrayOf(0f, 0.35f, 0.68f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(0f, 0f, w, h, scrimPaint)
+
+                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        w * 0.85f, h * 0.14f, w * 0.7f,
+                        Color.argb(95, Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
+                        Color.TRANSPARENT,
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(0f, 0f, w, h, glowPaint)
+
+                // Top-left brand + timestamp
+                val monoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xE6F4EEDF.toInt()
+                    textSize = 20f
+                    typeface = Typeface.MONOSPACE
+                    isFakeBoldText = true
+                }
+                canvas.drawText("A1 SWAARA", 44f, 68f, monoPaint)
+                monoPaint.textAlign = Paint.Align.RIGHT
+                canvas.drawText("${formatSecLabel(snippetStartSec.toInt())} · ${durationSeconds}S", w - 44f, 68f, monoPaint)
+
+                // Small vibe/artist badge + bold Serif Title
+                val pillText = (if (dspLabel.isNotBlank()) "${artist.uppercase()} · ${dspLabel.uppercase()}" else artist.uppercase()).take(32)
+                val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFF4EFE2.toInt()
+                    textSize = 18f
+                    typeface = Typeface.MONOSPACE
+                    isFakeBoldText = true
+                }
+                val pillW = pillPaint.measureText(pillText) + 32f
+                val pillRect = RectF(44f, h * 0.44f, (44f + pillW).coerceAtMost(w - 44f), h * 0.44f + 40f)
+                canvas.drawRoundRect(pillRect, 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x4514120E.toInt() })
+                canvas.drawRoundRect(pillRect, 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; strokeWidth = 1.5f; color = 0x77FFFFFF.toInt()
+                })
+                canvas.drawText(pillText, 60f, h * 0.44f + 26f, pillPaint)
+
+                val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFF4EFE2.toInt()
+                    textSize = 68f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                }
+                val titleLayout = StaticLayout.Builder.obtain(title, 0, title.length, titlePaint, width - 88)
+                    .setMaxLines(2)
+                    .build()
+                canvas.save()
+                canvas.translate(44f, h * 0.495f)
+                titleLayout.draw(canvas)
+                canvas.restore()
+            }
+
+            StoryArtDirection.PAPER_SLEEVE -> {
+                // Warm archival cream paper
+                canvas.drawColor(0xFFF0E5D0.toInt())
+                if (rawArtwork != null) {
+                    val cropSize = minOf(rawArtwork.width, rawArtwork.height)
+                    val srcRect = Rect(
+                        (rawArtwork.width - cropSize) / 2,
+                        (rawArtwork.height - cropSize) / 2,
+                        (rawArtwork.width + cropSize) / 2,
+                        (rawArtwork.height + cropSize) / 2
+                    )
+                    val sepiaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.76f) })
+                    }
+                    canvas.drawBitmap(rawArtwork, srcRect, RectF(0f, 0f, w, h * 0.54f), sepiaPaint)
+                }
+                val fadePaint = Paint().apply {
+                    shader = LinearGradient(
+                        0f, h * 0.38f, 0f, h * 0.55f,
+                        Color.TRANSPARENT,
+                        0xFFF0E5D0.toInt(),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(0f, h * 0.38f, w, h * 0.56f, fadePaint)
+
+                val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF241D18.toInt()
+                    textSize = 20f
+                    typeface = Typeface.MONOSPACE
+                    isFakeBoldText = true
+                }
+                canvas.drawText("A1 SWAARA · PRESS EDITION", 44f, 68f, inkPaint)
+
+                val vermilionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFB63E32.toInt()
+                    textSize = 19f
+                    typeface = Typeface.MONOSPACE
+                    isFakeBoldText = true
+                }
+                val tag = if (dspLabel.isNotBlank()) "${artist.uppercase()} · ${dspLabel.uppercase()}" else artist.uppercase()
+                canvas.drawText(tag.take(36), 44f, h * 0.595f, vermilionPaint)
+
+                val italicTitle = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF241D18.toInt()
+                    textSize = 64f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC)
+                }
+                val layout = StaticLayout.Builder.obtain(title, 0, title.length, italicTitle, width - 88)
+                    .setMaxLines(2)
+                    .build()
+                canvas.save()
+                canvas.translate(44f, h * 0.625f)
+                layout.draw(canvas)
+                canvas.restore()
+            }
+
+            StoryArtDirection.SIDE_B -> {
+                // Olive hardware + brass label
+                canvas.drawColor(0xFF20271E.toInt())
+                if (rawArtwork != null) {
+                    val cropSize = minOf(rawArtwork.width, rawArtwork.height)
+                    val srcRect = Rect(
+                        (rawArtwork.width - cropSize) / 2,
+                        (rawArtwork.height - cropSize) / 2,
+                        (rawArtwork.width + cropSize) / 2,
+                        (rawArtwork.height + cropSize) / 2
+                    )
+                    val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 215 }
+                    canvas.drawBitmap(rawArtwork, srcRect, RectF(0f, 0f, w, h), artPaint)
+                }
+                val oliveScrim = Paint().apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, h,
+                        intArrayOf(0x331A1E15.toInt(), 0x551A1E15.toInt(), 0xE6191E16.toInt()),
+                        floatArrayOf(0f, 0.42f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(0f, 0f, w, h, oliveScrim)
+
+                // Skewed cassette sticker badge
+                canvas.save()
+                canvas.rotate(-4f, 150f, h * 0.34f)
+                canvas.drawRect(44f, h * 0.31f, 286f, h * 0.35f, Paint().apply { color = 0xFFD3B64F.toInt() })
+                val stickerText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF202218.toInt()
+                    textSize = 20f
+                    typeface = Typeface.MONOSPACE
+                    isFakeBoldText = true
+                }
+                canvas.drawText("SIDE A · ${durationSeconds}S", 58f, h * 0.337f, stickerText)
+                canvas.restore()
+
+                val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFF1EAD8.toInt()
+                    textSize = 64f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                }
+                val layout = StaticLayout.Builder.obtain(title, 0, title.length, titlePaint, width - 88)
+                    .setMaxLines(2)
+                    .build()
+                canvas.save()
+                canvas.translate(44f, h * 0.46f)
+                layout.draw(canvas)
+                canvas.restore()
+
+                val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFD3B64F.toInt()
+                    textSize = 20f
+                    typeface = Typeface.MONOSPACE
+                    isFakeBoldText = true
+                }
+                val tapeMeta = if (dspLabel.isNotBlank()) "${artist.uppercase()} · $dspLabel" else artist.uppercase()
+                canvas.drawText(tapeMeta.take(36), 44f, h * 0.61f, subPaint)
+            }
+        }
+        rawArtwork?.recycle()
+    }
+
+    private fun drawDynamicStoryOverlay(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        artDirection: StoryArtDirection,
+        lyricText: String?,
+        lyricMeta: String,
+        progressFrac: Float
+    ) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val isPaper = artDirection == StoryArtDirection.PAPER_SLEEVE
+        val primaryInk = if (isPaper) 0xFF241D18.toInt() else 0xFFF5EFDF.toInt()
+        val metaInk = if (isPaper) 0xFFB63E32.toInt() else 0xFFDFA75D.toInt()
+
+        if (!lyricText.isNullOrBlank()) {
+            val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = metaInk
+                textSize = 18f
+                typeface = Typeface.MONOSPACE
+                isFakeBoldText = true
+            }
+            canvas.drawText(lyricMeta, 44f, h * 0.72f, metaPaint)
+
+            val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = primaryInk
+                textSize = 40f
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                if (!isPaper) setShadowLayer(12f, 0f, 3f, 0x99000000.toInt())
+            }
+            val layout = StaticLayout.Builder.obtain(lyricText, 0, lyricText.length, lyricPaint, width - 88)
+                .setMaxLines(3)
+                .build()
+            canvas.save()
+            canvas.translate(44f, h * 0.74f)
+            layout.draw(canvas)
+            canvas.restore()
+        }
+
+        // Minimal bottom hairline progress
+        val barTop = h - 46f
+        canvas.drawRoundRect(
+            RectF(40f, barTop, w - 40f, barTop + 5f),
+            3f,
+            3f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isPaper) 0x30241D18.toInt() else 0x45FFFFFF.toInt()
+            }
+        )
+        canvas.drawRoundRect(
+            RectF(40f, barTop, 40f + (w - 80f) * progressFrac.coerceIn(0f, 1f), barTop + 5f),
+            3f,
+            3f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = artDirection.accentInt }
+        )
+    }
+
+    /** Generates the 720x1280 Story Card bitmap using any of the 3 editorial directions */
     suspend fun createStoryCardBitmap(
         context: Context,
         title: String,
         artist: String,
         artworkUrl: String?,
-        frameIndex: Int = 0
+        frameIndex: Int = 0,
+        artDirection: StoryArtDirection = StoryArtDirection.CELLULOID,
+        dspLabel: String = "",
+        lyricLine: String? = null
     ): Bitmap = withContext(Dispatchers.IO) {
         val width = 720
         val height = 1280
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-
-        // 1. Dark Gradient Canvas Backdrop
-        val bgPaint = Paint().apply {
-            shader = LinearGradient(
-                0f, 0f, 0f, height.toFloat(),
-                intArrayOf(0xFF08080C.toInt(), 0xFF141422.toInt(), 0xFF050508.toInt()),
-                null,
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-
-        // 2. Ambient Neon Magenta & Violet Glow Orbs
-        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x33FF2DAA.toInt()
-        }
-        canvas.drawCircle(width * 0.25f, height * 0.35f, 280f, glowPaint)
-        glowPaint.color = 0x2E8B35FF.toInt()
-        canvas.drawCircle(width * 0.75f, height * 0.58f, 300f, glowPaint)
-
-        // 3. Top A1 SWAARA Branding Glass Capsule
-        val badgeRect = RectF(width / 2f - 180f, 120f, width / 2f + 180f, 180f)
-        val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x99191924.toInt()
-        }
-        canvas.drawRoundRect(badgeRect, 30f, 30f, badgeBg)
-
-        val badgeBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            color = 0x40FFFFFF.toInt()
-        }
-        canvas.drawRoundRect(badgeRect, 30f, 30f, badgeBorder)
-
-        val brandTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("A1 SWAARA STUDIO", width / 2f, 158f, brandTextPaint)
-
-        // 4. Central Album Artwork Card
-        val cardSize = 500f
-        val artLeft = (width - cardSize) / 2f
-        val artTop = height * 0.22f
-        val artRect = RectF(artLeft, artTop, artLeft + cardSize, artTop + cardSize)
-
-        val artBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 4f
-            color = 0x80FF2DAA.toInt()
-        }
-        canvas.drawRoundRect(artRect, 36f, 36f, artBorder)
-
-        val rawArtworkBmp = loadArtworkBitmap(context, artworkUrl)
-        if (rawArtworkBmp != null) {
-            val roundedBmp = getRoundedCornerBitmap(rawArtworkBmp, 36f)
-            val srcRect = Rect(0, 0, roundedBmp.width, roundedBmp.height)
-            canvas.drawBitmap(roundedBmp, srcRect, artRect, Paint(Paint.FILTER_BITMAP_FLAG))
-            if (roundedBmp != rawArtworkBmp) roundedBmp.recycle()
-            rawArtworkBmp.recycle()
-        } else {
-            val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFF191924.toInt()
-            }
-            canvas.drawRoundRect(artRect, 36f, 36f, cardBg)
-            val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 3f
-                color = 0x60FF2DAA.toInt()
-            }
-            val cx = width / 2f
-            val cy = artTop + cardSize / 2f
-            canvas.drawCircle(cx, cy, 120f, discPaint)
-            canvas.drawCircle(cx, cy, 75f, discPaint)
-            discPaint.style = Paint.Style.FILL
-            discPaint.color = 0xFFFF2DAA.toInt()
-            canvas.drawCircle(cx, cy, 22f, discPaint)
-        }
-
-        // 5. Track Title & Artist
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            textSize = 40f
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-        val safeTitle = if (title.length > 26) title.take(24) + "..." else title
-        canvas.drawText(safeTitle, width / 2f, height * 0.70f, titlePaint)
-
-        val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFA0A0B5.toInt()
-            textSize = 26f
-            textAlign = Paint.Align.CENTER
-        }
-        val safeArtist = if (artist.length > 32) artist.take(30) + "..." else artist
-        canvas.drawText(safeArtist, width / 2f, height * 0.74f, artistPaint)
-
-        // 6. Dynamic Equalizer Waveform Bars
-        val eqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeCap = Paint.Cap.ROUND
-            strokeWidth = 10f
-            color = 0xFF20CFFF.toInt()
-        }
-        val barCount = 11
-        val startX = width / 2f - (barCount * 28f) / 2f
-        val baseHeights = floatArrayOf(25f, 55f, 38f, 80f, 48f, 95f, 52f, 70f, 32f, 60f, 25f)
-
-        for (idx in 0 until barCount) {
-            val phase = (frameIndex * 0.25f + idx * 0.5f)
-            val scale = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(phase.toDouble()))).toFloat()
-            val barH = baseHeights[idx] * scale
-            val x = startX + (idx * 28f)
-            canvas.drawLine(x, height * 0.83f - barH / 2f, x, height * 0.83f + barH / 2f, eqPaint)
-        }
-
-        // 7. Bottom Stamp
-        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x99FFFFFF.toInt()
-            textSize = 22f
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("Listen in Ultra HQ (320 kbps) on A1 Swaara", width / 2f, height - 90f, footerPaint)
-
+        renderEditorialStoryBackdrop(
+            context = context,
+            canvas = canvas,
+            width = width,
+            height = height,
+            title = title,
+            artist = artist,
+            artworkUrl = artworkUrl,
+            artDirection = artDirection,
+            dspLabel = dspLabel,
+            snippetStartSec = 0f,
+            durationSeconds = 15
+        )
+        drawDynamicStoryOverlay(
+            canvas = canvas,
+            width = width,
+            height = height,
+            artDirection = artDirection,
+            lyricText = lyricLine,
+            lyricMeta = "A1 SWAARA · LIVE HOOK",
+            progressFrac = 0.65f
+        )
         bitmap
     }
 
@@ -362,6 +625,8 @@ object SwaaraStoryExporter {
         eqColorInt: Int = 0xFF20CFFF.toInt(),
         eqCenterYFraction: Float = 0.83f,
         eqAmplitudeScale: Float = 1.0f,
+        artDirection: StoryArtDirection? = null,
+        lyricLines: List<SyncedLyricLine> = emptyList(),
         onProgress: (Int) -> Unit = {}
     ): File? = withContext(Dispatchers.IO) {
         val width = 720
@@ -447,15 +712,32 @@ object SwaaraStoryExporter {
             val argbPixels = IntArray(width * height)
             val yuvBytes = ByteArray(width * height * 3 / 2)
 
+            val startMs = (snippetStartSec * 1000f).toLong()
             for (frame in 0 until totalFrames) {
                 frameCanvas.drawBitmap(scaledBase, 0f, 0f, null)
 
-                for (idx in 0 until barCount) {
-                    val phase = (frame * 0.25f + idx * 0.5f)
-                    val scale = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(phase.toDouble()))).toFloat()
-                    val barH = baseHeights[idx] * scale * eqAmplitudeScale
-                    val x = startX + (idx * 26f)
-                    frameCanvas.drawLine(x, eqCenterY - barH / 2f, x, eqCenterY + barH / 2f, eqPaint)
+                if (artDirection != null) {
+                    val elapsedMs = (frame * 1000L / fps)
+                    val curSongMs = startMs + elapsedMs
+                    val curLyric = resolveLyricAtTime(lyricLines, curSongMs)
+                    val curSec = (curSongMs / 1000L).toInt()
+                    drawDynamicStoryOverlay(
+                        canvas = frameCanvas,
+                        width = width,
+                        height = height,
+                        artDirection = artDirection,
+                        lyricText = curLyric?.text,
+                        lyricMeta = "SYNCED LYRIC · ${formatSecLabel(curSec)}",
+                        progressFrac = frame.toFloat() / totalFrames.coerceAtLeast(1)
+                    )
+                } else {
+                    for (idx in 0 until barCount) {
+                        val phase = (frame * 0.25f + idx * 0.5f)
+                        val scale = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(phase.toDouble()))).toFloat()
+                        val barH = baseHeights[idx] * scale * eqAmplitudeScale
+                        val x = startX + (idx * 26f)
+                        frameCanvas.drawLine(x, eqCenterY - barH / 2f, x, eqCenterY + barH / 2f, eqPaint)
+                    }
                 }
 
                 frameBitmap.getPixels(argbPixels, 0, width, 0, 0, width, height)
@@ -559,6 +841,9 @@ object SwaaraStoryExporter {
         durationSeconds: Int = 15,
         snippetStartSec: Float = 0f,
         videoId: String? = null,
+        artDirection: StoryArtDirection = StoryArtDirection.CELLULOID,
+        dspLabel: String = "",
+        lyricLines: List<SyncedLyricLine> = emptyList(),
         onProgress: (Int) -> Unit = {}
     ): File? = withContext(Dispatchers.IO) {
         val width = 720
@@ -568,96 +853,19 @@ object SwaaraStoryExporter {
             onProgress(5)
             baseBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val baseCanvas = Canvas(baseBitmap)
-
-            val bgPaint = Paint().apply {
-                shader = LinearGradient(
-                    0f, 0f, 0f, height.toFloat(),
-                    intArrayOf(0xFF08080C.toInt(), 0xFF141422.toInt(), 0xFF050508.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            baseCanvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-
-            val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FF2DAA.toInt() }
-            baseCanvas.drawCircle(width * 0.25f, height * 0.35f, 280f, glowPaint)
-            glowPaint.color = 0x2E8B35FF.toInt()
-            baseCanvas.drawCircle(width * 0.75f, height * 0.58f, 300f, glowPaint)
-
-            val badgeRect = RectF(width / 2f - 180f, 120f, width / 2f + 180f, 180f)
-            val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99191924.toInt() }
-            baseCanvas.drawRoundRect(badgeRect, 30f, 30f, badgeBg)
-
-            val badgeBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 2f
-                color = 0x40FFFFFF.toInt()
-            }
-            baseCanvas.drawRoundRect(badgeRect, 30f, 30f, badgeBorder)
-
-            val brandTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt()
-                textSize = 24f
-                typeface = Typeface.DEFAULT_BOLD
-                textAlign = Paint.Align.CENTER
-            }
-            baseCanvas.drawText("A1 SWAARA STUDIO", width / 2f, 158f, brandTextPaint)
-
-            val cardSize = 500f
-            val artLeft = (width - cardSize) / 2f
-            val artTop = height * 0.22f
-            val artRect = RectF(artLeft, artTop, artLeft + cardSize, artTop + cardSize)
-
-            val artBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 4f
-                color = 0x80FF2DAA.toInt()
-            }
-            baseCanvas.drawRoundRect(artRect, 36f, 36f, artBorder)
-
-            val rawArtworkBmp = loadArtworkBitmap(context, artworkUrl)
-            if (rawArtworkBmp != null) {
-                val roundedBmp = getRoundedCornerBitmap(rawArtworkBmp, 36f)
-                val srcRect = Rect(0, 0, roundedBmp.width, roundedBmp.height)
-                baseCanvas.drawBitmap(roundedBmp, srcRect, artRect, Paint(Paint.FILTER_BITMAP_FLAG))
-                if (roundedBmp != rawArtworkBmp) roundedBmp.recycle()
-                rawArtworkBmp.recycle()
-            } else {
-                val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF191924.toInt() }
-                baseCanvas.drawRoundRect(artRect, 36f, 36f, cardBg)
-                androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.musical_notes)?.let { drawable ->
-                    val iconSize = 120
-                    val left = (width - iconSize) / 2
-                    val top = (artTop + 220f).toInt()
-                    drawable.setBounds(left, top, left + iconSize, top + iconSize)
-                    drawable.setTint(0xFFFF2DAA.toInt())
-                    drawable.draw(baseCanvas)
-                }
-            }
-
-            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt()
-                textSize = 40f
-                typeface = Typeface.DEFAULT_BOLD
-                textAlign = Paint.Align.CENTER
-            }
-            val safeTitle = if (title.length > 26) title.take(24) + "..." else title
-            baseCanvas.drawText(safeTitle, width / 2f, height * 0.70f, titlePaint)
-
-            val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFA0A0B5.toInt()
-                textSize = 26f
-                textAlign = Paint.Align.CENTER
-            }
-            val safeArtist = if (artist.length > 32) artist.take(30) + "..." else artist
-            baseCanvas.drawText(safeArtist, width / 2f, height * 0.74f, artistPaint)
-
-            val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x99FFFFFF.toInt()
-                textSize = 22f
-                textAlign = Paint.Align.CENTER
-            }
-            baseCanvas.drawText("Listen in Ultra HQ (320 kbps) on A1 Swaara", width / 2f, height - 90f, footerPaint)
+            renderEditorialStoryBackdrop(
+                context = context,
+                canvas = baseCanvas,
+                width = width,
+                height = height,
+                title = title,
+                artist = artist,
+                artworkUrl = artworkUrl,
+                artDirection = artDirection,
+                dspLabel = dspLabel,
+                snippetStartSec = snippetStartSec,
+                durationSeconds = durationSeconds
+            )
 
             return@withContext encodeBitmapToMp4Reel(
                 context = context,
@@ -666,9 +874,11 @@ object SwaaraStoryExporter {
                 durationSeconds = durationSeconds,
                 snippetStartSec = snippetStartSec,
                 videoId = videoId,
-                eqColorInt = 0xFF20CFFF.toInt(),
+                eqColorInt = artDirection.accentInt,
                 eqCenterYFraction = 0.83f,
                 eqAmplitudeScale = 1.0f,
+                artDirection = artDirection,
+                lyricLines = lyricLines,
                 onProgress = onProgress
             )
         } finally {
@@ -688,10 +898,21 @@ object SwaaraStoryExporter {
         title: String,
         artist: String,
         artworkUrl: String?,
-        videoId: String? = null
+        videoId: String? = null,
+        artDirection: StoryArtDirection = StoryArtDirection.CELLULOID,
+        dspLabel: String = "",
+        lyricLine: String? = null
     ) = withContext(Dispatchers.IO) {
         try {
-            val bitmap = createStoryCardBitmap(context, title, artist, artworkUrl)
+            val bitmap = createStoryCardBitmap(
+                context = context,
+                title = title,
+                artist = artist,
+                artworkUrl = artworkUrl,
+                artDirection = artDirection,
+                dspLabel = dspLabel,
+                lyricLine = lyricLine
+            )
             val cachePath = File(context.cacheDir, "stories").apply { mkdirs() }
             val file = File(cachePath, "story_${System.currentTimeMillis()}.png")
             FileOutputStream(file).use { out ->
@@ -727,10 +948,21 @@ object SwaaraStoryExporter {
         context: Context,
         title: String,
         artist: String,
-        artworkUrl: String?
+        artworkUrl: String?,
+        artDirection: StoryArtDirection = StoryArtDirection.CELLULOID,
+        dspLabel: String = "",
+        lyricLine: String? = null
     ) = withContext(Dispatchers.IO) {
         try {
-            val bitmap = createStoryCardBitmap(context, title, artist, artworkUrl)
+            val bitmap = createStoryCardBitmap(
+                context = context,
+                title = title,
+                artist = artist,
+                artworkUrl = artworkUrl,
+                artDirection = artDirection,
+                dspLabel = dspLabel,
+                lyricLine = lyricLine
+            )
             val cleanName = title.replace(Regex("[^a-zA-Z0-9]"), "_")
             val filename = "A1_Swaara_${cleanName}_${System.currentTimeMillis()}.png"
             var saved = false
@@ -787,6 +1019,9 @@ object SwaaraStoryExporter {
         durationSeconds: Int = 15,
         snippetStartSec: Float = 0f,
         videoId: String? = null,
+        artDirection: StoryArtDirection = StoryArtDirection.CELLULOID,
+        dspLabel: String = "",
+        lyricLines: List<SyncedLyricLine> = emptyList(),
         onProgress: (Int) -> Unit = {}
     ) = withContext(Dispatchers.IO) {
         try {
@@ -798,6 +1033,9 @@ object SwaaraStoryExporter {
                 durationSeconds = durationSeconds,
                 snippetStartSec = snippetStartSec,
                 videoId = videoId,
+                artDirection = artDirection,
+                dspLabel = dspLabel,
+                lyricLines = lyricLines,
                 onProgress = onProgress
             )
             if (videoFile != null && videoFile.exists()) {
@@ -833,6 +1071,9 @@ object SwaaraStoryExporter {
         durationSeconds: Int = 15,
         snippetStartSec: Float = 0f,
         videoId: String? = null,
+        artDirection: StoryArtDirection = StoryArtDirection.CELLULOID,
+        dspLabel: String = "",
+        lyricLines: List<SyncedLyricLine> = emptyList(),
         onProgress: (Int) -> Unit = {}
     ) = withContext(Dispatchers.IO) {
         try {
@@ -844,6 +1085,9 @@ object SwaaraStoryExporter {
                 durationSeconds = durationSeconds,
                 snippetStartSec = snippetStartSec,
                 videoId = videoId,
+                artDirection = artDirection,
+                dspLabel = dspLabel,
+                lyricLines = lyricLines,
                 onProgress = onProgress
             )
             if (videoFile != null && videoFile.exists()) {

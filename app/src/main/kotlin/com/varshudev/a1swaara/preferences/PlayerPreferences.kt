@@ -19,6 +19,12 @@ object PlayerPreferences : GlobalPreferencesHolder() {
     var volumeNormalization by volumeNormalizationProperty
     val crossfadeDurationSecondsProperty = int(0)
     var crossfadeDurationSeconds by crossfadeDurationSecondsProperty
+    val djAutoBlendEnabledProperty = boolean(false)
+    var djAutoBlendEnabled by djAutoBlendEnabledProperty
+    val djAutoBlendPresetBlendProperty = boolean(true)
+    var djAutoBlendPresetBlend by djAutoBlendPresetBlendProperty
+    val spatialStageTiltEnabledProperty = boolean(true)
+    var spatialStageTiltEnabled by spatialStageTiltEnabledProperty
     val pauseWhenVolumeAtMinimumProperty = boolean(true)
     var pauseWhenVolumeAtMinimum by pauseWhenVolumeAtMinimumProperty
     val volumeNormalizationBaseGainProperty = float(5.00f)

@@ -207,6 +207,8 @@ fun SwaaraLibraryScreen(
     var showCloudSyncDialog by remember { mutableStateOf(false) }
     var showJamDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showTimeCapsuleVault by remember { mutableStateOf(false) }
+    var showGuessGameDialog by remember { mutableStateOf(false) }
 
     if (showCloudSyncDialog) {
         SwaaraCloudSyncDialog(onDismiss = { showCloudSyncDialog = false })
@@ -216,6 +218,28 @@ fun SwaaraLibraryScreen(
     }
     if (showImportDialog) {
         SwaaraSharePlaylistDialog(onDismiss = { showImportDialog = false })
+    }
+    if (showGuessGameDialog) {
+        com.varshudev.a1swaara.ui.screens.game.SwaaraGuessGameDialog(
+            onDismiss = { showGuessGameDialog = false }
+        )
+    }
+    if (showTimeCapsuleVault) {
+        com.varshudev.a1swaara.ui.components.SwaaraTimeCapsuleVaultSheet(
+            onPlaySong = { cap ->
+                playTrackWithService(
+                    context = context,
+                    binder = binder,
+                    videoId = cap.songId,
+                    title = cap.songTitle,
+                    artist = cap.artistName,
+                    thumbnailUrl = cap.artworkUrl,
+                    durationText = null,
+                    onStarted = { openNowPlaying() }
+                )
+            },
+            onDismiss = { showTimeCapsuleVault = false }
+        )
     }
 
     // Load trending library recommendations defensively
@@ -414,6 +438,22 @@ fun SwaaraLibraryScreen(
                     )
                 }
 
+                // Time Capsule Vault
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable { showTimeCapsuleVault = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.alarm),
+                        contentDescription = "Time Capsules",
+                        tint = Color(0xFFFFC857),
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
                 // Cloud Sync
                 Box(
                     modifier = Modifier
@@ -573,6 +613,62 @@ fun SwaaraLibraryScreen(
                             tint = SwaaraPrimaryText,
                             modifier = Modifier.size(15.dp)
                         )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Guess the Song Mini-Game Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SwaaraDeepSurface)
+                    .border(1.dp, SwaaraCyan.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                    .clickable { showGuessGameDialog = true }
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(SwaaraCyan, SwaaraViolet))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.shapes),
+                            contentDescription = "Guess the Song",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Guess the Song",
+                            color = SwaaraPrimaryText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "2s -> 4s -> 7s hook quiz from your library",
+                            color = SwaaraSecondaryText,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SwaaraCyan.copy(alpha = 0.16f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("Play", color = SwaaraCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }

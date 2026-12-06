@@ -74,7 +74,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import com.varshudev.a1swaara.audio.SwaaraStageTiltEngine
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -308,15 +310,40 @@ fun SwaaraNowPlayingScreen(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showEqSheet by remember { mutableStateOf(false) }
     var showStudioEffectsSheet by remember { mutableStateOf(false) }
+
+    val spatialStageTiltEnabled by PlayerPreferences.spatialStageTiltEnabledProperty.stateFlow.collectAsState()
+    val stageTiltX by SwaaraStageTiltEngine.tiltX.collectAsState()
+    val stageTiltY by SwaaraStageTiltEngine.tiltY.collectAsState()
+    DisposableEffect(spatialStageTiltEnabled) {
+        if (spatialStageTiltEnabled) {
+            SwaaraStageTiltEngine.start(context)
+        }
+        onDispose {
+            if (spatialStageTiltEnabled) {
+                SwaaraStageTiltEngine.stop()
+            }
+        }
+    }
+    val stageParallaxModifier = Modifier.graphicsLayer {
+        if (spatialStageTiltEnabled && !isLyricsMode && !isStudioVisualizerMode) {
+            rotationY = stageTiltX * 7.5f
+            rotationX = -stageTiltY * 4.5f
+            cameraDistance = 16f * density
+        }
+    }
     var isCarModeActive by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showStoryCreatorSheet by remember { mutableStateOf(false) }
     var showShareSongSheet by remember { mutableStateOf(false) }
+    var showTimeCapsuleSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
     var showAddToPlaylistSheet by remember { mutableStateOf(false) }
     var showLoopCounterDialog by remember { mutableStateOf(false) }
     var showAudioLanguageSheet by remember { mutableStateOf(false) }
     val remainingLoops by SwaaraLoopCounter.remainingCount.collectAsState()
+    val hookLoopActive by SwaaraLoopCounter.abLoopActive.collectAsState()
+    val hookAbStartMs by SwaaraLoopCounter.abStartMs.collectAsState()
+    val hookAbEndMs by SwaaraLoopCounter.abEndMs.collectAsState()
     val activeJamRoom by SwaaraJamEngine.currentRoom.collectAsState()
     val allAvailableAudioTracks by com.varshudev.a1swaara.extractor.NewPipeExtractorClient.availableTracksByVideoId.collectAsState()
     val allSelectedTrackKeys by com.varshudev.a1swaara.extractor.NewPipeExtractorClient.selectedTrackKeyByVideoId.collectAsState()
@@ -505,7 +532,18 @@ fun SwaaraNowPlayingScreen(
             artworkUrl = artworkUri,
             videoId = videoId,
             onOpenStoryCreator = { showStoryCreatorSheet = true },
+            onOpenTimeCapsule = { showTimeCapsuleSheet = true },
             onDismiss = { showShareSongSheet = false }
+        )
+    }
+
+    if (showTimeCapsuleSheet && !videoId.isNullOrBlank()) {
+        com.varshudev.a1swaara.ui.components.SwaaraCreateTimeCapsuleSheet(
+            songId = videoId,
+            title = title,
+            artist = artist,
+            artworkUrl = artworkUri,
+            onDismiss = { showTimeCapsuleSheet = false }
         )
     }
 
@@ -1787,6 +1825,7 @@ fun SwaaraNowPlayingScreen(
                                 modifier = Modifier
                                     .size(dynamicArtworkSize)
                                     .scale(artScale)
+                                    .then(stageParallaxModifier)
                                     .shadow(
                                         elevation = if (isPlaying) 32.dp else 14.dp,
                                         shape = RoundedCornerShape(26.dp),
@@ -1861,6 +1900,21 @@ fun SwaaraNowPlayingScreen(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.matchParentSize()
                                 )
+                                if (spatialStageTiltEnabled) {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = (0.04f + (stageTiltX.coerceAtLeast(0f)) * 0.14f)),
+                                                        Color.Transparent,
+                                                        Color.White.copy(alpha = (0.04f + ((-stageTiltX).coerceAtLeast(0f)) * 0.14f))
+                                                    )
+                                                )
+                                            )
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -2043,6 +2097,42 @@ fun SwaaraNowPlayingScreen(
                     }
 
                     Spacer(modifier = Modifier.weight(0.65f))
+
+                    if (hookLoopActive && hookAbStartMs != null && hookAbEndMs != null) {
+                        val sSec = ((hookAbStartMs ?: 0L) / 1000L).toInt()
+                        val eSec = ((hookAbEndMs ?: 0L) / 1000L).toInt()
+                        val durSec = (eSec - sSec).coerceAtLeast(1)
+                        val startFmt = String.format("%d:%02d", sSec / 60, sSec % 60)
+                        val endFmt = String.format("%d:%02d", eSec / 60, eSec % 60)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFDFA75D).copy(alpha = 0.14f))
+                                .border(1.dp, Color(0xFFDFA75D).copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                .clickable { showStoryCreatorSheet = true }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "LOOPING ${durSec}s HOOK · $startFmt–$endFmt",
+                                color = Color(0xFFF2ECDF),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Clear",
+                                color = Color(0xFFDFA75D),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier
+                                    .clickable { SwaaraLoopCounter.clearHookWindow() }
+                                    .padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
 
                     // 4. Waveform Spectrum Scrub Bar
                     SwaaraFuturisticScrubBar(
@@ -2511,6 +2601,7 @@ fun SwaaraNowPlayingScreen(
                         Box(
                             modifier = Modifier
                                 .size(dynamicArtworkSize)
+                                .then(stageParallaxModifier)
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(SwaaraElevatedSurface)
                                 .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp)),
