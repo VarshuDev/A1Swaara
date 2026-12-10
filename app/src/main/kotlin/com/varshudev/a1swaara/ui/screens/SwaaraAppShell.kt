@@ -80,6 +80,7 @@ import com.varshudev.a1swaara.ui.components.SwaaraErrorRed
 import com.varshudev.a1swaara.ui.components.SwaaraMagenta
 import com.varshudev.a1swaara.ui.components.SwaaraMiniPlayer
 import com.varshudev.a1swaara.ui.components.SwaaraNavigationBar
+import com.varshudev.a1swaara.ui.screens.onboarding.SwaaraFeatureTourScreen
 import com.varshudev.a1swaara.ui.components.SwaaraObsidian
 import com.varshudev.a1swaara.ui.components.SwaaraPrimaryText
 import com.varshudev.a1swaara.ui.components.SwaaraSecondaryText
@@ -104,6 +105,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 val LocalOpenNowPlaying = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalOpenFeatureTour = staticCompositionLocalOf<() -> Unit> { {} }
 
 @Composable
 fun SwaaraAppShell() {
@@ -120,6 +122,9 @@ fun SwaaraAppShell() {
     var isNowPlayingOpen by remember { mutableStateOf(false) }
     val openNowPlaying: () -> Unit = { isNowPlayingOpen = true }
     val closeNowPlaying: () -> Unit = { isNowPlayingOpen = false }
+    var isFeatureTourOpen by remember { mutableStateOf(false) }
+    val openFeatureTour: () -> Unit = { isFeatureTourOpen = true }
+    val closeFeatureTour: () -> Unit = { isFeatureTourOpen = false }
     val sheetExpansion = remember { Animatable(0f) }
     val sheetScope = rememberCoroutineScope()
     var containerHeightPx by remember { mutableFloatStateOf(0f) }
@@ -139,13 +144,20 @@ fun SwaaraAppShell() {
     }
     var showCrashReportSheet by remember { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalOpenNowPlaying provides openNowPlaying) {
+    CompositionLocalProvider(
+        LocalOpenNowPlaying provides openNowPlaying,
+        LocalOpenFeatureTour provides openFeatureTour
+    ) {
         ProvideRootRouter {
             val rootRouter = LocalRouteHandler.current
             val activeChildRoute = rootRouter?.activeChild ?: rootRouter?.current?.child
             val hasActiveRoute = activeChildRoute != null
             val isFullScreenWrapped = activeChildRoute == wrappedRoute
             val isFullScreenWrappedState by rememberUpdatedState(isFullScreenWrapped)
+
+            BackHandler(enabled = isFeatureTourOpen) {
+                closeFeatureTour()
+            }
 
             var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
             val tabHistory = remember { mutableStateListOf(0) }
@@ -447,8 +459,8 @@ fun SwaaraAppShell() {
                     }
                 }
 
-                // Floating Mini-Player & Bottom Navigation Bar (hidden during immersive full-screen Swaara Wrap)
-                if (!isFullScreenWrapped) {
+                // Floating Mini-Player & Bottom Navigation Bar (hidden during immersive full-screen Swaara Wrap / Feature Tour)
+                if (!isFullScreenWrapped && !isFeatureTourOpen) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -569,6 +581,17 @@ fun SwaaraAppShell() {
                         },
                         binder = binder,
                         initialDescription = "Automatic Crash Recovery Report:\n$pendingCrashSummary"
+                    )
+                }
+
+                // Full-Screen Interactive Feature Tour Overlay (above Mini-Player & Bottom Bar)
+                AnimatedVisibility(
+                    visible = isFeatureTourOpen,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    SwaaraFeatureTourScreen(
+                        onTourCompleted = closeFeatureTour
                     )
                 }
             }

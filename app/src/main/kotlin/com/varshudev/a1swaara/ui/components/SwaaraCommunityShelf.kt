@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,13 +26,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.cloud.TrendingSong
 
 @Composable
@@ -52,7 +50,7 @@ fun SwaaraCommunityShelf(
             .fillMaxWidth()
             .padding(vertical = 12.dp)
     ) {
-        // Section Header
+        // Editorial Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -60,45 +58,49 @@ fun SwaaraCommunityShelf(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Brush.horizontalGradient(listOf(SwaaraMagenta, SwaaraViolet)))
-                            .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(SwaaraMagenta.copy(alpha = 0.16f))
+                            .border(1.dp, SwaaraMagenta.copy(alpha = 0.42f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
                     ) {
                         Text(
-                            text = "COMMUNITY CHARTS",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
+                            text = "LIVE PULSE",
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = SwaaraMagenta,
                             letterSpacing = 0.8.sp
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Live Listening Pulse",
+                        text = "Community Charts",
                         fontSize = 17.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SwaaraPrimaryText
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SwaaraPrimaryText,
+                        letterSpacing = (-0.2).sp
                     )
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "Tap a vibe chip to steal a listener's exact sound preset",
-                    fontSize = 12.sp,
+                    text = "Tap any vibe badge to apply a listener's sound preset",
+                    fontSize = 11.5.sp,
                     color = SwaaraSecondaryText
                 )
             }
             if (!activeStolenLabel.isNullOrBlank() && onRestoreVibeClick != null) {
+                Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(SwaaraCyan.copy(alpha = 0.18f))
-                        .border(1.dp, SwaaraCyan, CircleShape)
+                        .background(SwaaraCyan.copy(alpha = 0.16f))
+                        .border(1.dp, SwaaraCyan.copy(alpha = 0.48f), CircleShape)
                         .clickable(onClick = onRestoreVibeClick)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = "Restore Sound",
@@ -114,7 +116,7 @@ fun SwaaraCommunityShelf(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(songs) { song ->
                 CommunitySongCard(
@@ -142,16 +144,18 @@ private fun CommunitySongCard(
 
     Column(
         modifier = Modifier
-            .width(135.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(SwaaraElevatedSurface)
+            .width(146.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.048f))
+            .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(10.dp)
+            .padding(9.dp)
     ) {
-        // Artwork Box with Rank & Play Badge
+        // Framed Artwork Box with Rank & Play Badge
         Box(
             modifier = Modifier
-                .size(115.dp)
+                .fillMaxWidth()
+                .height(124.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF141424))
         ) {
@@ -162,6 +166,15 @@ private fun CommunitySongCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.48f))
+                        )
+                    )
+            )
 
             // Rank Pill (Top-Left)
             Box(
@@ -169,12 +182,14 @@ private fun CommunitySongCard(
                     .align(Alignment.TopStart)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.75f))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "#${song.rank}",
                     fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     color = SwaaraCyan
                 )
@@ -186,12 +201,13 @@ private fun CommunitySongCard(
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.8f))
+                    .background(Color.Black.copy(alpha = 0.78f))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = playsFormatted,
                     fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
                 )
@@ -200,17 +216,15 @@ private fun CommunitySongCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Title
         Text(
             text = song.title,
             fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = SwaaraPrimaryText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
 
-        // Artist
         Text(
             text = song.artist,
             fontSize = 11.sp,
@@ -221,15 +235,15 @@ private fun CommunitySongCard(
 
         val label = song.vibeLabel?.takeIf { it.isNotBlank() }
         if (label != null && onStealVibe != null) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(SwaaraMagenta.copy(alpha = 0.16f))
-                    .border(1.dp, SwaaraMagenta.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(SwaaraMagenta.copy(alpha = 0.15f))
+                    .border(1.dp, SwaaraMagenta.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
                     .clickable(onClick = onStealVibe)
-                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

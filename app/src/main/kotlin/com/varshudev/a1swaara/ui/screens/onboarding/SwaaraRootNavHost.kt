@@ -58,9 +58,10 @@ fun SwaaraRootNavHost() {
     var destination by remember {
         val prefs = context.getSharedPreferences("swaara_prefs", android.content.Context.MODE_PRIVATE)
         val tourCompleted = prefs.getBoolean("tour_completed", false)
+        val tourV2Seen = prefs.getBoolean("tour_v2_seen", false)
         val onboardingCompleted = prefs.getBoolean("onboarding_completed", false)
         mutableStateOf(
-            if (tourCompleted && onboardingCompleted) SwaaraNavDestination.MainShell
+            if (tourCompleted && tourV2Seen && onboardingCompleted) SwaaraNavDestination.MainShell
             else SwaaraNavDestination.Splash
         )
     }
@@ -96,9 +97,10 @@ fun SwaaraRootNavHost() {
                         onSplashFinished = {
                             val prefs = context.getSharedPreferences("swaara_prefs", android.content.Context.MODE_PRIVATE)
                             val tourCompleted = prefs.getBoolean("tour_completed", false)
+                            val tourV2Seen = prefs.getBoolean("tour_v2_seen", false)
                             val onboardingCompleted = prefs.getBoolean("onboarding_completed", false)
                             destination = when {
-                                !tourCompleted -> SwaaraNavDestination.FeatureTour
+                                !tourCompleted || !tourV2Seen -> SwaaraNavDestination.FeatureTour
                                 !onboardingCompleted -> SwaaraNavDestination.Onboarding
                                 else -> SwaaraNavDestination.MainShell
                             }

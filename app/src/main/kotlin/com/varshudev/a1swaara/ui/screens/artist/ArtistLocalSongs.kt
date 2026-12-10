@@ -13,8 +13,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.a1swaara.compose.persist.persist
+import app.a1swaara.core.ui.Dimensions
 import com.varshudev.a1swaara.LocalAppContainer
 import com.varshudev.a1swaara.R
 import com.varshudev.a1swaara.models.Song
@@ -34,10 +37,6 @@ import com.varshudev.a1swaara.utils.LocalPlaybackActions
 import com.varshudev.a1swaara.utils.PlaylistDownloadFloatingButton
 import com.varshudev.a1swaara.utils.asMediaItem
 import com.varshudev.a1swaara.utils.rememberMediaItems
-import app.a1swaara.compose.persist.persist
-import app.a1swaara.core.ui.Dimensions
-import app.a1swaara.core.ui.LocalAppearance
-import app.a1swaara.core.ui.utils.isLandscape
 import kotlinx.collections.immutable.toImmutableList
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -56,7 +55,6 @@ fun ArtistLocalSongs(
         )
     )
     val playbackActions = LocalPlaybackActions.current
-    val (colorPalette) = LocalAppearance.current
     val menuState = LocalMenuState.current
 
     var songs by persist<List<Song>?>("artist/$browseId/localSongs")
@@ -74,7 +72,7 @@ fun ArtistLocalSongs(
         thumbnailContent = thumbnailContent,
         modifier = modifier,
         listState = lazyListState,
-        listBackground = colorPalette.background0,
+        listBackground = Color.Transparent,
         onShuffle = { mediaItems?.let(playbackActions::shufflePlay) },
         floatingActionsContent = {
             mediaItems?.let { items ->
@@ -88,8 +86,6 @@ fun ArtistLocalSongs(
         headerContent = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 headerContent(null)
-
-                if (!isLandscape) thumbnailContent()
             }
         }
     ) {
@@ -107,40 +103,40 @@ fun ArtistLocalSongs(
             isLoading = listState.isLoading,
             key = { _, song -> song.id },
         ) { index, song ->
-                if (hidingSong == song.id) HideSongDialog(
-                    song = song,
-                    onDismiss = { hidingSong = null },
-                    onConfirm = { hidingSong = null }
-                )
+            if (hidingSong == song.id) HideSongDialog(
+                song = song,
+                onDismiss = { hidingSong = null },
+                onConfirm = { hidingSong = null }
+            )
 
-                SongItem(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 3.dp)
-                        .songSwipeActions(
-                            key = listState.items,
-                            mediaItem = song.asMediaItem,
-                            songToHide = song,
-                            onSwipeLeftRequested = { hidingSong = it.id }
-                        )
-                        .swaaraGlassTrackSurface()
-                        .combinedClickable(
-                            onLongClick = {
-                                menuState.display {
-                                    NonQueuedMediaItemMenu(
-                                        onDismiss = menuState::hide,
-                                        mediaItem = song.asMediaItem
-                                    )
-                                }
-                            },
-                            onClick = {
-                                mediaItems?.let { items ->
-                                    playbackActions.playAtIndex(items, index)
-                                }
+            SongItem(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                    .songSwipeActions(
+                        key = listState.items,
+                        mediaItem = song.asMediaItem,
+                        songToHide = song,
+                        onSwipeLeftRequested = { hidingSong = it.id }
+                    )
+                    .swaaraGlassTrackSurface()
+                    .combinedClickable(
+                        onLongClick = {
+                            menuState.display {
+                                NonQueuedMediaItemMenu(
+                                    onDismiss = menuState::hide,
+                                    mediaItem = song.asMediaItem
+                                )
                             }
-                        ),
-                    song = song,
-                    thumbnailSize = Dimensions.thumbnails.song
-                )
+                        },
+                        onClick = {
+                            mediaItems?.let { items ->
+                                playbackActions.playAtIndex(items, index)
+                            }
+                        }
+                    ),
+                song = song,
+                thumbnailSize = Dimensions.thumbnails.song
+            )
         }
     }
 }

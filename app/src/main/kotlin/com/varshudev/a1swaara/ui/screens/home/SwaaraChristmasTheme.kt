@@ -214,7 +214,8 @@ fun SwaaraChristmasHeroCard(
     snowEnabled: Boolean,
     onToggleSnow: () -> Unit,
     onPlayHolidayMix: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    useOuterPadding: Boolean = true
 ) {
     val breathTransition = rememberInfiniteTransition(label = "holidayCollageBreath")
     val breath by breathTransition.animateFloat(
@@ -230,7 +231,7 @@ fun SwaaraChristmasHeroCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .then(if (useOuterPadding) Modifier.padding(horizontal = 20.dp, vertical = 6.dp) else Modifier)
             .shadow(
                 elevation = 20.dp,
                 shape = RoundedCornerShape(24.dp),

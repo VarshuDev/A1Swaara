@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varshudev.a1swaara.ui.screens.LocalOpenFeatureTour
 import com.varshudev.a1swaara.ui.screens.onboarding.SwaaraFeatureTourScreen
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ fun SwaaraSettingsScreen(
 ) {
     var activeSubpageId by remember { mutableIntStateOf(-1) }
     var showTourOverlay by remember { mutableStateOf(false) }
+    val openFeatureTour = LocalOpenFeatureTour.current
 
     val categories = remember {
         listOf(
@@ -262,7 +264,7 @@ fun SwaaraSettingsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(SwaaraElevatedSurface)
-                        .clickable { showTourOverlay = true }
+                        .clickable { openFeatureTour() }
                         .padding(16.dp)
                 ) {
                     Row(
