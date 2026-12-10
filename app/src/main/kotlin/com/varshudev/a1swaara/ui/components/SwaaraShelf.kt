@@ -1,8 +1,6 @@
 package com.varshudev.a1swaara.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +53,7 @@ data class SwaaraCuratedMix(
     val iconId: Int = R.drawable.musical_notes
 )
 
-// 1. Tactile 2-Column Frosted Quick Grid Item ("Jump Back In")
+// 1. Compact 2-Column Quick Tile ("Jump Back In") — borderless flush cover + clean 2-line title
 @Composable
 fun SwaaraQuickGridItem(
     item: SwaaraDisplayItem,
@@ -67,18 +63,16 @@ fun SwaaraQuickGridItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(60.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.055f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+            .height(54.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF14141C))
             .clickable(onClick = onClick)
-            .padding(6.dp),
+            .padding(end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(54.dp)
                 .background(SwaaraElevatedSurface)
         ) {
             AsyncImage(
@@ -91,50 +85,20 @@ fun SwaaraQuickGridItem(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = item.title,
-                color = SwaaraPrimaryText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (item.subtitle.isNotBlank()) {
-                Spacer(modifier = Modifier.height(1.dp))
-                Text(
-                    text = item.subtitle,
-                    color = SwaaraSecondaryText,
-                    fontSize = 10.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(4.dp))
-
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.play),
-                contentDescription = "Play",
-                tint = SwaaraPrimaryText.copy(alpha = 0.85f),
-                modifier = Modifier.size(9.dp)
-            )
-        }
+        Text(
+            text = item.title,
+            color = SwaaraPrimaryText,
+            fontSize = 12.5.sp,
+            lineHeight = 15.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
-// 2. Editorial Obsidian-Anchored Curated Mixes Shelf
+// 2. Editorial Square Mix Tiles — full-bleed color story + clean bottom typography, zero decorative clutter
 @Composable
 fun SwaaraCuratedShelf(
     title: String,
@@ -143,22 +107,16 @@ fun SwaaraCuratedShelf(
     onMixClick: (SwaaraCuratedMix) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = title,
-                    color = SwaaraPrimaryText,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.2).sp
-                )
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text(
+                text = title,
+                color = SwaaraPrimaryText,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp
+            )
+            if (subtitle.isNotBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
@@ -166,127 +124,56 @@ fun SwaaraCuratedShelf(
                     fontSize = 12.sp
                 )
             }
-
-            Text(
-                text = "RADIO",
-                color = SwaaraViolet,
-                fontSize = 9.5.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.9.sp
-            )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(mixes) { mix ->
-                val primaryTint = mix.gradientColors.firstOrNull() ?: SwaaraViolet
-                val secondaryTint = mix.gradientColors.lastOrNull() ?: SwaaraMagenta
-
                 Box(
                     modifier = Modifier
-                        .width(164.dp)
-                        .height(176.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0xFF131320),
-                                    Color(0xFF0A0A12)
-                                )
-                            )
-                        )
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    secondaryTint.copy(alpha = 0.55f),
-                                    Color.White.copy(alpha = 0.08f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(20.dp)
-                        )
+                        .size(width = 150.dp, height = 150.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(mix.gradientColors))
                         .clickable { onMixClick(mix) }
                 ) {
-                    // Ambient corner glow from mix colors
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    secondaryTint.copy(alpha = 0.34f),
-                                    primaryTint.copy(alpha = 0.14f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * 0.85f, size.height * 0.16f),
-                                radius = size.width * 0.85f
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.58f)
+                                    )
+                                )
                             )
-                        )
-                    }
+                    )
 
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .align(Alignment.BottomStart)
+                            .padding(14.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(secondaryTint.copy(alpha = 0.22f))
-                                    .border(1.dp, secondaryTint.copy(alpha = 0.45f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = mix.iconId),
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.07f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "MIX",
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Column {
-                            Text(
-                                text = mix.title,
-                                color = Color.White,
-                                fontSize = 15.5.sp,
-                                lineHeight = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = mix.title,
+                            color = Color.White,
+                            fontSize = 15.5.sp,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (mix.description.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = mix.description,
-                                color = SwaaraSecondaryText,
+                                color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -297,7 +184,7 @@ fun SwaaraCuratedShelf(
     }
 }
 
-// 3. Framed Frosted Trending Hits Shelf
+// 3. Full-Bleed Borderless Album Cover Shelf (Apple Music / Spotify Noir rhythm)
 @Composable
 fun SwaaraTrendingShelf(
     title: String,
@@ -306,44 +193,41 @@ fun SwaaraTrendingShelf(
     onItemClick: (SwaaraDisplayItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Text(
                 text = title,
                 color = SwaaraPrimaryText,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.2).sp
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = SwaaraSecondaryText,
-                fontSize = 12.sp
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = SwaaraSecondaryText,
+                    fontSize = 12.sp
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             itemsIndexed(items) { index, item ->
                 Column(
                     modifier = Modifier
                         .width(146.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = 0.045f))
-                        .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(18.dp))
                         .clickable { onItemClick(item) }
-                        .padding(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(130.dp)
-                            .clip(RoundedCornerShape(13.dp))
+                            .size(146.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(SwaaraElevatedSurface)
                     ) {
                         AsyncImage(
@@ -355,47 +239,17 @@ fun SwaaraTrendingShelf(
 
                         Box(
                             modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
-                                    )
-                                )
-                        )
-
-                        // Frosted Rank Pill
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(7.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(Color.Black.copy(alpha = 0.68f))
-                                .border(0.7.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "%02d".format(index + 1),
-                                color = if (index < 3) SwaaraCyan else SwaaraPrimaryText,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        // Compact Play Button
-                        Box(
-                            modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(7.dp)
+                                .padding(8.dp)
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.92f)),
+                                .background(Color.Black.copy(alpha = 0.62f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.play),
                                 contentDescription = "Play",
-                                tint = SwaaraObsidian,
+                                tint = Color.White,
                                 modifier = Modifier.size(11.dp)
                             )
                         }
@@ -406,20 +260,18 @@ fun SwaaraTrendingShelf(
                     Text(
                         text = item.title,
                         color = SwaaraPrimaryText,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 2.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = item.subtitle,
                         color = SwaaraSecondaryText,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 2.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -427,7 +279,7 @@ fun SwaaraTrendingShelf(
     }
 }
 
-// 4. Popular Artists Shelf
+// 4. Clean Borderless Artist Portraits Shelf
 @Composable
 fun SwaaraArtistShelf(
     title: String,
@@ -435,14 +287,14 @@ fun SwaaraArtistShelf(
     onArtistClick: (SwaaraDisplayItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Text(
                 text = title,
                 color = SwaaraPrimaryText,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.2).sp
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -452,11 +304,11 @@ fun SwaaraArtistShelf(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(artists) { artist ->
                 Column(
@@ -467,10 +319,7 @@ fun SwaaraArtistShelf(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(86.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .padding(3.dp)
+                            .size(92.dp)
                             .clip(CircleShape)
                             .background(SwaaraElevatedSurface),
                         contentAlignment = Alignment.Center
@@ -488,8 +337,8 @@ fun SwaaraArtistShelf(
                     Text(
                         text = artist.title,
                         color = SwaaraPrimaryText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -1,17 +1,14 @@
 package com.varshudev.a1swaara.ui.screens.home
 
 import android.content.Context
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +52,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -278,23 +273,22 @@ fun SwaaraHomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(SwaaraColors.DeepSurface)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(SwaaraElevatedSurface)
                     .padding(24.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "Sign in to A1 Swaara",
                         fontSize = 19.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = SwaaraPrimaryText
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Connect your Google account to back up liked songs, climb Top Listener leaderboards, and join Live Jam sessions.",
+                        text = "Connect your Google account to back up liked songs, earn Top Listener ranks, and listen together in Live Jam rooms.",
                         fontSize = 13.sp,
                         color = SwaaraSecondaryText,
                         textAlign = TextAlign.Center,
@@ -307,7 +301,7 @@ fun SwaaraHomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color.White)
                             .clickable {
                                 showSignInModal = false
@@ -366,8 +360,8 @@ fun SwaaraHomeScreen(
             SwaaraCuratedMix(
                 id = "pulse",
                 title = if (isForYou) "Daily Flow" else "$langTitle Pulse",
-                description = if (isForYou) "Curated hits tailored for your vibe" else "Today's biggest $langTitle tracks",
-                gradientColors = listOf(Color(0xFF4A148C), SwaaraMagenta),
+                description = if (isForYou) "Curated hits for your vibe" else "Today's top $langTitle",
+                gradientColors = listOf(Color(0xFF2E1437), Color(0xFF94296B)),
                 query = if (isForYou) "latest top trending music hits official" else "$prefix top trending hits",
                 iconId = R.drawable.sparkles
             ),
@@ -375,23 +369,23 @@ fun SwaaraHomeScreen(
                 id = "midnight",
                 title = "Midnight Swaara",
                 description = "Late-night atmospheric sounds",
-                gradientColors = listOf(Color(0xFF143642), SwaaraCyan),
+                gradientColors = listOf(Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)),
                 query = if (isForYou) "lofi beats chill late night relaxing" else "$prefix late night lofi chill",
                 iconId = R.drawable.musical_notes
             ),
             SwaaraCuratedMix(
                 id = "chill",
                 title = "Chill Flow",
-                description = "Relaxing beats & smooth vocals",
-                gradientColors = listOf(Color(0xFF134E5E), SwaaraColors.Emerald),
+                description = "Acoustic & smooth vocals",
+                gradientColors = listOf(Color(0xFF134E5E), Color(0xFF2D6A4F)),
                 query = if (isForYou) "acoustic chill relaxing songs" else "$prefix acoustic chill relaxing",
                 iconId = R.drawable.heart
             ),
             SwaaraCuratedMix(
                 id = "favourites",
-                title = "All-Time Favourites",
-                description = "Timeless songs you love",
-                gradientColors = listOf(SwaaraViolet, Color(0xFF6B21FF)),
+                title = "All-Time Greats",
+                description = "Timeless tracks you love",
+                gradientColors = listOf(Color(0xFF1D1A39), Color(0xFF4F3B78)),
                 query = if (isForYou) "all time greatest hits evergreen songs" else "$prefix all time evergreen classics",
                 iconId = R.drawable.disc
             )
@@ -697,22 +691,22 @@ fun SwaaraHomeScreen(
             .fillMaxSize()
             .background(SwaaraObsidian)
     ) {
-        // Living Ambient Artwork Stage Atmosphere fading cleanly into Obsidian
+        // Subtle ambient top artwork wash fading smoothly into Obsidian
         SwaaraAmbientBackground(
             artworkUri = ambientSpotlightArt,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(380.dp)
+                .height(260.dp)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(390.dp)
+                .height(270.dp)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFF07070B).copy(alpha = 0.56f),
-                            Color(0xFF07070B).copy(alpha = 0.86f),
+                            Color(0xFF07070B).copy(alpha = 0.62f),
+                            Color(0xFF07070B).copy(alpha = 0.90f),
                             SwaaraObsidian
                         )
                     )
@@ -726,7 +720,7 @@ fun SwaaraHomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 134.dp)
         ) {
-            // 1. Frosted Editorial Header
+            // 1. Clean Editorial Header (plain avatar + bold greeting + plain icon actions)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -742,16 +736,7 @@ fun SwaaraHomeScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .border(
-                                width = 1.2.dp,
-                                brush = Brush.linearGradient(
-                                    listOf(SwaaraMagenta.copy(alpha = 0.75f), SwaaraCyan.copy(alpha = 0.75f))
-                                ),
-                                shape = CircleShape
-                            )
-                            .padding(2.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(SwaaraElevatedSurface),
                         contentAlignment = Alignment.Center
@@ -766,9 +751,9 @@ fun SwaaraHomeScreen(
                         } else {
                             Text(
                                 text = cloudAuth.displayName.firstOrNull()?.uppercase() ?: "S",
-                                color = SwaaraMagenta,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                color = remotePrimaryAccent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -776,75 +761,37 @@ fun SwaaraHomeScreen(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (selectedFeedMode == SwaaraFeedMode.PODCASTS) "STUDIO PODCASTS" else (uiPatch.homeBadgeText ?: "A1 SWAARA · STAGE"),
-                            color = if (selectedFeedMode == SwaaraFeedMode.PODCASTS) remoteSecondaryAccent else remotePrimaryAccent,
-                            fontSize = 9.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.9.sp
-                        )
+                        if (!uiPatch.homeBadgeText.isNullOrBlank()) {
+                            Text(
+                                text = uiPatch.homeBadgeText.orEmpty(),
+                                color = remoteSecondaryAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
                             text = displayGreeting,
                             color = SwaaraPrimaryText,
-                            fontSize = 18.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.3).sp,
+                            letterSpacing = (-0.5).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Frosted Chrome Action Pills
+                // Plain borderless action icons
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.13f), CircleShape)
-                            .clickable(enabled = !isRefreshing) {
-                                loadLiveFeed(selectedLanguage, forceRefresh = true, silent = false)
-                                context.toast("Refreshing feed...")
-                            }
-                            .semantics { contentDescription = "Refresh home feed" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(
-                                color = SwaaraCyan,
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.sync),
-                                contentDescription = null,
-                                tint = SwaaraPrimaryText,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (hasUnreadBroadcast) SwaaraMagenta.copy(alpha = 0.16f)
-                                else Color.White.copy(alpha = 0.08f)
-                            )
-                            .border(
-                                1.dp,
-                                if (hasUnreadBroadcast) SwaaraMagenta.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.13f),
-                                CircleShape
-                            )
                             .clickable { showNotificationDialog = true }
                             .semantics { contentDescription = "Notifications" },
                         contentAlignment = Alignment.Center
@@ -852,27 +799,25 @@ fun SwaaraHomeScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_notification_bell),
                             contentDescription = null,
-                            tint = if (hasUnreadBroadcast) SwaaraMagenta else SwaaraPrimaryText,
-                            modifier = Modifier.size(17.dp)
+                            tint = if (hasUnreadBroadcast) remotePrimaryAccent else SwaaraPrimaryText.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp)
                         )
                         if (hasUnreadBroadcast) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(top = 6.dp, end = 6.dp)
+                                    .padding(top = 7.dp, end = 7.dp)
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(SwaaraMagenta)
+                                    .background(remotePrimaryAccent)
                             )
                         }
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.13f), CircleShape)
                             .clickable(onClick = onSearchClick)
                             .semantics { contentDescription = "Search" },
                         contentAlignment = Alignment.Center
@@ -880,176 +825,176 @@ fun SwaaraHomeScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.search),
                             contentDescription = null,
-                            tint = SwaaraPrimaryText,
-                            modifier = Modifier.size(17.dp)
+                            tint = SwaaraPrimaryText.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            // 2. Unified Segmented Feed Switcher + Quick Social Pills
+            // 2. Editorial Underline Feed Tabs + Quiet Social Shortcuts
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val isMusic = selectedFeedMode == SwaaraFeedMode.MUSIC
                 val isPodcast = selectedFeedMode == SwaaraFeedMode.PODCASTS
 
                 Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.Black.copy(alpha = 0.36f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val musicBg by animateColorAsState(
-                        targetValue = if (isMusic) SwaaraMagenta.copy(alpha = 0.28f) else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "mode_music_bg"
-                    )
-                    val podBg by animateColorAsState(
-                        targetValue = if (isPodcast) SwaaraCyan.copy(alpha = 0.25f) else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "mode_pod_bg"
-                    )
-
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(musicBg)
-                            .clickable { selectedFeedMode = SwaaraFeedMode.MUSIC }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
+                            .clickable {
+                                if (isMusic) {
+                                    loadLiveFeed(selectedLanguage, forceRefresh = true, silent = false)
+                                } else {
+                                    selectedFeedMode = SwaaraFeedMode.MUSIC
+                                }
+                            }
+                            .padding(vertical = 4.dp)
                     ) {
                         Text(
                             text = "Music",
-                            fontSize = 12.5.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = if (isMusic) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isMusic) Color.White else SwaaraSecondaryText
+                            color = if (isMusic) SwaaraPrimaryText else SwaaraSecondaryText
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(2.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(if (isMusic) remotePrimaryAccent else Color.Transparent)
                         )
                     }
 
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(podBg)
                             .clickable { selectedFeedMode = SwaaraFeedMode.PODCASTS }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(vertical = 4.dp)
                     ) {
                         Text(
                             text = "Podcasts",
-                            fontSize = 12.5.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = if (isPodcast) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isPodcast) Color.White else SwaaraSecondaryText
+                            color = if (isPodcast) SwaaraPrimaryText else SwaaraSecondaryText
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(26.dp)
+                                .height(2.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(if (isPodcast) remoteSecondaryAccent else Color.Transparent)
                         )
                     }
                 }
 
-                if (uiPatch.showLiveJamChip) {
-                    HomeQuickActionChip(
-                        iconRes = R.drawable.radio,
-                        label = if (currentJamRoom != null) "Live Jam ●" else "Live Jam",
-                        accent = remotePrimaryAccent,
-                        onClick = {
-                            if (currentJamRoom != null) liveJamRoute.global() else jamHubRoute.global()
+                // Quiet tonal access links on the right
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (uiPatch.showLiveJamChip) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    if (currentJamRoom != null) Color(0xFF1F1623) else Color(0xFF15151D)
+                                )
+                                .clickable {
+                                    if (currentJamRoom != null) liveJamRoute.global() else jamHubRoute.global()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            if (currentJamRoom != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF34D399))
+                                )
+                            }
+                            Text(
+                                text = "Live Jam",
+                                color = if (currentJamRoom != null) Color.White else SwaaraSecondaryText,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                    )
-                }
+                    }
 
-                if (uiPatch.showLeaderboardChip) {
-                    HomeQuickActionChip(
-                        iconRes = R.drawable.star,
-                        label = "Leaderboard",
-                        accent = SwaaraColors.Gold,
-                        onClick = { leaderboardRoute.global(null) }
-                    )
-                }
-
-                if (uiPatch.showWrapChip) {
-                    HomeQuickActionChip(
-                        iconRes = R.drawable.sparkles,
-                        label = "2026 Wrap",
-                        accent = SwaaraColors.Emerald,
-                        onClick = { wrappedRoute.global(null) }
-                    )
+                    if (uiPatch.showLeaderboardChip) {
+                        Text(
+                            text = "Charts",
+                            color = SwaaraSecondaryText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { leaderboardRoute.global(null) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // 3. Contextual Priority Banners (Concise Frosted Strips)
+            // 3. Contextual Banners (Flat quiet surfaces, zero heavy outlines)
             if (!cloudAuth.isSignedIn && showSignInBanner) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.055f))
-                        .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF14141C))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.person),
-                            contentDescription = null,
-                            tint = SwaaraCyan,
-                            modifier = Modifier.size(17.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Connect Google Account",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SwaaraPrimaryText
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Sync Playlists & Cloud Vault",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SwaaraPrimaryText
-                            )
-                            Text(
-                                text = "Sign in to join Live Jams & leaderboards",
-                                fontSize = 11.sp,
-                                color = SwaaraSecondaryText
-                            )
-                        }
+                        Text(
+                            text = "Back up playlists & join live jams",
+                            fontSize = 11.sp,
+                            color = SwaaraSecondaryText
+                        )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
+                        Text(
+                            text = "Sign In",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = remotePrimaryAccent,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(SwaaraMagenta.copy(alpha = 0.18f))
-                                .border(1.dp, SwaaraMagenta.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(6.dp))
                                 .clickable {
                                     coroutineScope.launch {
                                         SwaaraGoogleAuthManager.launchGoogleSignIn(context)
                                     }
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "Sign In",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
 
                         Icon(
                             painter = painterResource(id = R.drawable.close),
                             contentDescription = "Dismiss",
-                            tint = SwaaraSecondaryText.copy(alpha = 0.65f),
+                            tint = SwaaraSecondaryText.copy(alpha = 0.55f),
                             modifier = Modifier
                                 .size(16.dp)
                                 .clickable { showSignInBanner = false }
@@ -1064,9 +1009,8 @@ fun SwaaraHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(SwaaraMagenta.copy(alpha = 0.14f))
-                        .border(1.dp, SwaaraMagenta.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1A1420))
                         .clickable { liveJamRoute.global() }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1078,16 +1022,16 @@ fun SwaaraHomeScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
-                                .background(SwaaraMagenta)
+                                .background(Color(0xFF34D399))
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = "Live Jam · ${r.roomName}",
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = SwaaraPrimaryText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1100,58 +1044,52 @@ fun SwaaraHomeScreen(
                         }
                     }
                     Text(
-                        text = "Open →",
+                        text = "Open",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = SwaaraMagenta
+                        color = remotePrimaryAccent
                     )
                 }
             }
 
             val activeAnnouncement: SwaaraAnnouncement? = remoteConfigState.announcement
             if (activeAnnouncement != null) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.055f))
-                        .border(1.dp, SwaaraCyan.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF14141C))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = activeAnnouncement.title,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SwaaraPrimaryText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = activeAnnouncement.message,
-                                fontSize = 11.5.sp,
-                                color = SwaaraSecondaryText
-                            )
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = activeAnnouncement.title,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SwaaraPrimaryText
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = activeAnnouncement.message,
+                            fontSize = 11.5.sp,
+                            color = SwaaraSecondaryText
+                        )
+                    }
 
-                        if (activeAnnouncement.isDismissible) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                painter = painterResource(id = R.drawable.close),
-                                contentDescription = "Dismiss",
-                                tint = SwaaraSecondaryText.copy(alpha = 0.6f),
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable {
-                                        SwaaraRemoteConfig.dismissAnnouncement(context, activeAnnouncement.id)
-                                    }
-                            )
-                        }
+                    if (activeAnnouncement.isDismissible) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            painter = painterResource(id = R.drawable.close),
+                            contentDescription = "Dismiss",
+                            tint = SwaaraSecondaryText.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable {
+                                    SwaaraRemoteConfig.dismissAnnouncement(context, activeAnnouncement.id)
+                                }
+                        )
                     }
                 }
             }
@@ -1181,7 +1119,7 @@ fun SwaaraHomeScreen(
             if (selectedFeedMode == SwaaraFeedMode.PODCASTS) {
                 SwaaraPodcastEnvironment()
             } else {
-                // 4. Language Discovery Rail (immediately reachable!)
+                // 4. Language Discovery Bar
                 SwaaraLanguageChips(
                     selectedLanguage = selectedLanguage,
                     onLanguageSelected = { langId ->
@@ -1191,8 +1129,8 @@ fun SwaaraHomeScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // 5. Swipeable Editorial Spotlight Carousel (Replaces double stacked hero cards, SDUI controllable)
-                val effectiveShowWrap = showWrappedHomeBanner || uiPatch.forceShowWrapBanner
+                // 5. Full-Bleed Editorial Spotlight Carousel (SDUI-controllable)
+                val effectiveShowWrap = uiPatch.showWrapChip && (showWrappedHomeBanner || uiPatch.forceShowWrapBanner)
                 val spotlightSlides = remember(spotlightTrack, effectiveShowWrap, uiPatch.showSpotlightCarousel, uiPatch.showHolidayCard, uiPatch.promoCard) {
                     if (!uiPatch.showSpotlightCarousel) {
                         emptyList()
@@ -1247,7 +1185,7 @@ fun SwaaraHomeScreen(
 
                             SpotlightSlideType.FEATURED_TRACK -> {
                                 val track = spotlightTrack!!
-                                HomeSpotlightTrackCard(
+                                HomeSpotlightCoverCard(
                                     track = track,
                                     onPlay = {
                                         playSongWithInfiniteRadio(track.id, track.title, track.subtitle, track.thumbnailUrl)
@@ -1260,7 +1198,7 @@ fun SwaaraHomeScreen(
                                     artworkUrl = previewThumb,
                                     onClick = { wrappedRoute.global(null) },
                                     useOuterPadding = false,
-                                    modifier = Modifier.height(172.dp)
+                                    modifier = Modifier.height(186.dp)
                                 )
                             }
 
@@ -1276,7 +1214,7 @@ fun SwaaraHomeScreen(
                                         searchRoute.global("Christmas holiday acoustic hits")
                                     },
                                     useOuterPadding = false,
-                                    modifier = Modifier.height(172.dp)
+                                    modifier = Modifier.height(186.dp)
                                 )
                             }
                         }
@@ -1292,7 +1230,7 @@ fun SwaaraHomeScreen(
                             spotlightSlides.indices.forEach { dotIdx ->
                                 val isActive = pagerState.currentPage == dotIdx
                                 val dotWidth by animateDpAsState(
-                                    targetValue = if (isActive) 18.dp else 6.dp,
+                                    targetValue = if (isActive) 16.dp else 5.dp,
                                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                                     label = "spotlight_dot_$dotIdx"
                                 )
@@ -1300,27 +1238,26 @@ fun SwaaraHomeScreen(
                                     modifier = Modifier
                                         .padding(horizontal = 3.dp)
                                         .width(dotWidth)
-                                        .height(5.dp)
+                                        .height(4.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isActive) SwaaraMagenta else Color.White.copy(alpha = 0.22f)
+                                            if (isActive) Color.White else Color.White.copy(alpha = 0.22f)
                                         )
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // Offline / Error Banner
+                // Offline / Feed Error Row
                 if (feedError != null && (quickGridItems.isNotEmpty() || liveTrendingSongs.isNotEmpty())) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.055f))
-                            .border(1.dp, SwaaraMagenta.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF14141C))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1336,13 +1273,12 @@ fun SwaaraHomeScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Retry",
-                            color = SwaaraMagenta,
+                            color = remotePrimaryAccent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { loadLiveFeed(selectedLanguage, true, false) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1367,25 +1303,19 @@ fun SwaaraHomeScreen(
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(14.dp))
-                            Box(
+                            Text(
+                                text = "Retry",
+                                color = remotePrimaryAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(SwaaraMagenta.copy(alpha = 0.16f))
-                                    .border(1.dp, SwaaraMagenta.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
                                     .clickable { loadLiveFeed(selectedLanguage, true, false) }
-                                    .padding(horizontal = 18.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = "Retry Feed",
-                                    color = Color.White,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 } else {
-                    // Render Home feed sections dynamically in remote-configured order (SDUI)
+                    // 6. Dynamic Home Feed Sections (SDUI-ordered)
                     uiPatch.sectionOrder.forEach { sectionKey ->
                         when (sectionKey) {
                             "jump_back_in" -> if (quickGridItems.isNotEmpty()) {
@@ -1394,34 +1324,19 @@ fun SwaaraHomeScreen(
                                         .fillMaxWidth()
                                         .padding(horizontal = 20.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column {
-                                            Text(
-                                                text = "Jump Back In",
-                                                color = SwaaraPrimaryText,
-                                                fontSize = 18.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                letterSpacing = (-0.2).sp
-                                            )
-                                            Text(
-                                                text = "Pick up where you left off",
-                                                color = SwaaraSecondaryText,
-                                                fontSize = 12.sp
-                                            )
-                                        }
-                                        Text(
-                                            text = "QUICK PLAY",
-                                            color = remoteSecondaryAccent,
-                                            fontSize = 9.5.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.8.sp
-                                        )
-                                    }
+                                    Text(
+                                        text = "Jump Back In",
+                                        color = SwaaraPrimaryText,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.3).sp
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Pick up where you left off",
+                                        color = SwaaraSecondaryText,
+                                        fontSize = 12.sp
+                                    )
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -1478,7 +1393,7 @@ fun SwaaraHomeScreen(
                                 val isForYou = selectedLanguage.equals("for_you", ignoreCase = true)
                                 val timeSlot = com.varshudev.a1swaara.recommendation.SwaaraRecommendationEngine.getTimeOfDaySlot()
                                 val shelfTitle = if (isForYou) timeSlot.label else "Trending ${selectedLanguage.replaceFirstChar { it.uppercase() }} Hits"
-                                val shelfSubtitle = if (isForYou) "Personalized flow matching your current listening vibe" else "Live charts updating continuously with fresh hits"
+                                val shelfSubtitle = if (isForYou) "Matches your recent listening vibe" else "Updated continuously with fresh hits"
                                 SwaaraTrendingShelf(
                                     title = shelfTitle,
                                     subtitle = shelfSubtitle,
@@ -1518,65 +1433,47 @@ fun SwaaraHomeScreen(
                                 val langTitle = if (isForYou) "Popular" else selectedLanguage.replaceFirstChar { it.uppercase() }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column {
-                                            Text(
-                                                text = "Top $langTitle Artists",
-                                                color = SwaaraPrimaryText,
-                                                fontSize = 18.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                letterSpacing = (-0.2).sp
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = "Tap to explore discography, albums & top fans",
-                                                color = SwaaraSecondaryText,
-                                                fontSize = 12.sp
-                                            )
-                                        }
+                                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                        Text(
+                                            text = "Top $langTitle Artists",
+                                            color = SwaaraPrimaryText,
+                                            fontSize = 19.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.3).sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Tap an artist for full discography & albums",
+                                            color = SwaaraSecondaryText,
+                                            fontSize = 12.sp
+                                        )
                                     }
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 20.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         items(liveArtists) { artist ->
                                             Column(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 modifier = Modifier
                                                     .width(88.dp)
-                                                    .clip(RoundedCornerShape(14.dp))
                                                     .clickable {
                                                         artistRoute.global(artist.id)
                                                     }
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(82.dp)
-                                                        .clip(CircleShape)
-                                                        .border(
-                                                            1.2.dp,
-                                                            Brush.linearGradient(
-                                                                listOf(remoteSecondaryAccent.copy(alpha = 0.55f), Color.White.copy(alpha = 0.14f))
-                                                            ),
-                                                            CircleShape
-                                                        )
-                                                        .padding(3.dp)
+                                                        .size(88.dp)
                                                         .clip(CircleShape)
                                                         .background(SwaaraElevatedSurface),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         text = artist.name.take(1).uppercase(),
-                                                        color = SwaaraPrimaryText,
+                                                        color = SwaaraSecondaryText,
                                                         fontSize = 22.sp,
                                                         fontWeight = FontWeight.Bold
                                                     )
@@ -1594,7 +1491,7 @@ fun SwaaraHomeScreen(
                                                     text = artist.name,
                                                     color = SwaaraPrimaryText,
                                                     fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontWeight = FontWeight.Medium,
                                                     textAlign = TextAlign.Center,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis,
@@ -1623,7 +1520,7 @@ fun SwaaraHomeScreen(
                             "top_charts" -> if (topTwentyList.isNotEmpty()) {
                                 val isForYou = selectedLanguage.equals("for_you", ignoreCase = true)
                                 val langTitle = if (isForYou) "Global" else selectedLanguage.replaceFirstChar { it.uppercase() }
-                                val displayedCharts = if (showAllTopTwenty) topTwentyList else topTwentyList.take(5)
+                                val displayedCharts = if (showAllTopTwenty) topTwentyList else topTwentyList.take(6)
 
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Column(
@@ -1640,9 +1537,9 @@ fun SwaaraHomeScreen(
                                             Text(
                                                 text = "Top 20 Chartbusters",
                                                 color = SwaaraPrimaryText,
-                                                fontSize = 18.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                letterSpacing = (-0.2).sp
+                                                fontSize = 19.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = (-0.3).sp
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
@@ -1652,124 +1549,84 @@ fun SwaaraHomeScreen(
                                             )
                                         }
 
-                                        if (topTwentyList.size > 5) {
-                                            Box(
+                                        if (topTwentyList.size > 6) {
+                                            Text(
+                                                text = if (showAllTopTwenty) "Show less" else "See all",
+                                                color = remoteSecondaryAccent,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(999.dp))
-                                                    .background(Color.White.copy(alpha = 0.06f))
-                                                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                                                     .clickable { showAllTopTwenty = !showAllTopTwenty }
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = if (showAllTopTwenty) "Collapse" else "Show All ${topTwentyList.size}",
-                                                    color = remoteSecondaryAccent,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
+                                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                            )
                                         }
                                     }
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(20.dp))
-                                            .background(Color.White.copy(alpha = 0.045f))
-                                            .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(20.dp))
-                                            .padding(vertical = 4.dp)
-                                    ) {
-                                        displayedCharts.forEachIndexed { idx, song ->
-                                            val rankColor = when (idx) {
-                                                0 -> SwaaraColors.Gold
-                                                1 -> remotePrimaryAccent
-                                                2 -> remoteSecondaryAccent
-                                                else -> SwaaraSecondaryText
+                                    displayedCharts.forEachIndexed { idx, song ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    playSongWithInfiniteRadio(song.id, song.title, song.subtitle, song.thumbnailUrl)
+                                                }
+                                                .padding(vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                color = if (idx < 3) remotePrimaryAccent else SwaaraSecondaryText,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.width(28.dp),
+                                                textAlign = TextAlign.Start
+                                            )
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(SwaaraElevatedSurface)
+                                            ) {
+                                                AsyncImage(
+                                                    model = song.thumbnailUrl,
+                                                    contentDescription = song.title,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.matchParentSize()
+                                                )
                                             }
 
-                                            Row(
+                                            Spacer(modifier = Modifier.width(12.dp))
+
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = song.title,
+                                                    color = SwaaraPrimaryText,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = song.subtitle,
+                                                    color = SwaaraSecondaryText,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+
+                                        if (idx < displayedCharts.lastIndex) {
+                                            Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clickable {
-                                                        playSongWithInfiniteRadio(song.id, song.title, song.subtitle, song.thumbnailUrl)
-                                                    }
-                                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "%02d".format(idx + 1),
-                                                    color = rankColor,
-                                                    fontSize = 13.sp,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    modifier = Modifier.width(28.dp)
-                                                )
-
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(44.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .background(SwaaraElevatedSurface)
-                                                ) {
-                                                    AsyncImage(
-                                                        model = song.thumbnailUrl,
-                                                        contentDescription = song.title,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.matchParentSize()
-                                                    )
-                                                }
-
-                                                Spacer(modifier = Modifier.width(12.dp))
-
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = song.title,
-                                                        color = SwaaraPrimaryText,
-                                                        fontSize = 13.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    Text(
-                                                        text = song.subtitle,
-                                                        color = SwaaraSecondaryText,
-                                                        fontSize = 11.5.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-
-                                                Spacer(modifier = Modifier.width(8.dp))
-
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(30.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color.White.copy(alpha = 0.08f))
-                                                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(id = R.drawable.play),
-                                                        contentDescription = "Play",
-                                                        tint = SwaaraPrimaryText,
-                                                        modifier = Modifier.size(11.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            if (idx < displayedCharts.lastIndex) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(start = 54.dp, end = 14.dp)
-                                                        .height(0.7.dp)
-                                                        .background(Color.White.copy(alpha = 0.06f))
-                                                )
-                                            }
+                                                    .padding(start = 88.dp)
+                                                    .height(0.5.dp)
+                                                    .background(Color.White.copy(alpha = 0.06f))
+                                            )
                                         }
                                     }
                                 }
@@ -1788,35 +1645,88 @@ fun SwaaraHomeScreen(
 }
 
 @Composable
-private fun HomeQuickActionChip(
-    iconRes: Int,
-    label: String,
-    accent: Color,
-    onClick: () -> Unit
+private fun HomeSpotlightCoverCard(
+    track: SwaaraDisplayItem,
+    onPlay: () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.055f))
-            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .fillMaxWidth()
+            .height(186.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(SwaaraElevatedSurface)
+            .clickable(onClick = onPlay)
     ) {
-        Icon(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(13.dp)
+        if (!track.thumbnailUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = track.thumbnailUrl,
+                contentDescription = track.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.10f),
+                            Color(0xFF07070B).copy(alpha = 0.90f)
+                        )
+                    )
+                )
         )
-        Text(
-            text = label,
-            color = SwaaraPrimaryText,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    color = Color.White,
+                    fontSize = 19.sp,
+                    lineHeight = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (track.subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = track.subtitle,
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.play),
+                    contentDescription = "Play",
+                    tint = SwaaraObsidian,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
     }
 }
 
@@ -1832,20 +1742,9 @@ private fun HomeRemotePromoCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(172.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF151226), Color(0xFF0A0A14))
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(accent.copy(alpha = 0.58f), Color.White.copy(alpha = 0.12f))
-                ),
-                shape = RoundedCornerShape(24.dp)
-            )
+            .height(186.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF14141D))
             .clickable(onClick = onAction)
     ) {
         if (!promo.artworkUrl.isNullOrBlank()) {
@@ -1853,17 +1752,16 @@ private fun HomeRemotePromoCard(
                 model = promo.artworkUrl,
                 contentDescription = promo.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-                alpha = 0.28f
+                modifier = Modifier.matchParentSize()
             )
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
-                        Brush.horizontalGradient(
+                        Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xFF090912).copy(alpha = 0.94f),
-                                Color(0xFF0B0B14).copy(alpha = 0.72f)
+                                Color.Black.copy(alpha = 0.25f),
+                                Color(0xFF07070B).copy(alpha = 0.92f)
                             )
                         )
                     )
@@ -1872,228 +1770,54 @@ private fun HomeRemotePromoCard(
 
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
                 .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(accent.copy(alpha = 0.20f))
-                        .border(1.dp, accent.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = promo.badge.uppercase(),
-                        color = accent,
-                        fontSize = 9.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = promo.badge,
+                    color = accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = promo.title,
                     color = Color.White,
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
+                    fontSize = 19.sp,
+                    lineHeight = 23.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-
                 if (promo.subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = promo.subtitle,
-                        color = SwaaraSecondaryText,
+                        color = Color.White.copy(alpha = 0.78f),
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(accent)
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = promo.ctaText,
-                        color = Color.White,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
 
-            if (!promo.artworkUrl.isNullOrBlank()) {
-                Spacer(modifier = Modifier.width(12.dp))
-                Box(
-                    modifier = Modifier
-                        .size(92.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
-                        .background(SwaaraElevatedSurface)
-                ) {
-                    AsyncImage(
-                        model = promo.artworkUrl,
-                        contentDescription = promo.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize()
-                    )
-                }
-            }
-        }
-    }
-}
+            Spacer(modifier = Modifier.width(12.dp))
 
-@Composable
-private fun HomeSpotlightTrackCard(
-    track: SwaaraDisplayItem,
-    onPlay: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(172.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF17132A), Color(0xFF0A0A14))
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(SwaaraMagenta.copy(alpha = 0.50f), Color.White.copy(alpha = 0.12f))
-                ),
-                shape = RoundedCornerShape(24.dp)
-            )
-            .clickable(onClick = onPlay)
-    ) {
-        if (!track.thumbnailUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = track.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-                alpha = 0.28f
-            )
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0xFF090912).copy(alpha = 0.94f),
-                                Color(0xFF0B0B14).copy(alpha = 0.72f)
-                            )
-                        )
-                    )
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(SwaaraMagenta.copy(alpha = 0.20f))
-                        .border(1.dp, SwaaraMagenta.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "TONIGHT'S PICK · 320 KBPS",
-                        color = SwaaraMagenta,
-                        fontSize = 9.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
                 Text(
-                    text = track.title,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = track.subtitle,
-                    color = SwaaraCyan.copy(alpha = 0.9f),
+                    text = promo.ctaText,
+                    color = SwaaraObsidian,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            Brush.horizontalGradient(listOf(SwaaraMagenta, SwaaraViolet))
-                        )
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.play),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = "Play Now",
-                        color = Color.White,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
-                    .background(SwaaraElevatedSurface)
-            ) {
-                AsyncImage(
-                    model = track.thumbnailUrl,
-                    contentDescription = track.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -2126,7 +1850,7 @@ fun SwaaraFestiveCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.horizontalGradient(
                     colors = listOf(
@@ -2135,17 +1859,6 @@ fun SwaaraFestiveCard(
                         SwaaraElevatedSurface
                     )
                 )
-            )
-            .border(
-                width = 1.2.dp,
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        accentColor.copy(alpha = 0.85f),
-                        secondaryColor.copy(alpha = 0.65f),
-                        accentColor.copy(alpha = 0.3f)
-                    )
-                ),
-                shape = RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
             .padding(14.dp)
@@ -2156,30 +1869,12 @@ fun SwaaraFestiveCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accentColor.copy(alpha = 0.22f))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.sparkles),
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = festiveVibe.badgeText.uppercase(),
-                            color = accentColor,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.6.sp
-                        )
-                    }
-                }
+                Text(
+                    text = festiveVibe.badgeText.uppercase(),
+                    color = accentColor,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
                 if (festiveVibe.isDismissible) {
                     Icon(
@@ -2194,7 +1889,7 @@ fun SwaaraFestiveCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2205,8 +1900,7 @@ fun SwaaraFestiveCard(
                         text = festiveVibe.title,
                         color = SwaaraPrimaryText,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.3).sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2223,25 +1917,16 @@ fun SwaaraFestiveCard(
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(accentColor)
+                            .clip(CircleShape)
+                            .background(Color.White)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.play),
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = festiveVibe.actionText,
-                                color = Color.Black,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Text(
+                            text = festiveVibe.actionText,
+                            color = SwaaraObsidian,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
@@ -2271,9 +1956,9 @@ private fun SwaaraWrappedHomeHeroBanner(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(172.dp)
+            .height(186.dp)
             .then(if (useOuterPadding) Modifier.padding(horizontal = 20.dp) else Modifier)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
@@ -2312,7 +1997,7 @@ private fun SwaaraWrappedHomeHeroBanner(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -2332,7 +2017,7 @@ private fun SwaaraWrappedHomeHeroBanner(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = "Your year in\nmusic is live.",
@@ -2368,8 +2053,8 @@ private fun SwaaraWrappedHomeHeroBanner(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(84.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(2.dp, Color.White, RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(14.dp))
                 )
             }
         }
