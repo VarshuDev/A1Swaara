@@ -1,0 +1,35 @@
+{
+    "patchVersion": 1,
+    "homeBadgeText": "A1 SWAARA · STAGE",
+    "greetingTemplate": "",
+    "accentPrimaryHex": "#FF2DAA",
+    "accentSecondaryHex": "#20CFFF",
+    "showSpotlightCarousel": true,
+    "showHolidayCard": true,
+    "forceShowWrapBanner": false,
+    "showLiveJamChip": true,
+    "showLeaderboardChip": true,
+    "showWrapChip": true,
+    "promoCard": {
+        "enabled": false,
+        "id": "promo_weekend_mix",
+        "badge": "STUDIO DROP",
+        "title": "Weekend Late-Night Session",
+        "subtitle": "320 kbps lossless flow & live listener rooms",
+        "ctaText": "Play Session",
+        "artworkUrl": "",
+        "accentColorHex": "#FF2DAA",
+        "actionType": "search",
+        "actionValue": "late night acoustic chill india"
+    },
+    "sectionOrder": [
+        "jump_back_in",
+        "curated_mixes",
+        "trending",
+        "community_pulse",
+        "top_artists",
+        "viral_hits",
+        "top_charts"
+    ],
+    "customMixes": []
+}
