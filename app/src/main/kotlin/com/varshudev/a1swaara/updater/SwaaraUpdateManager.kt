@@ -195,12 +195,36 @@ object SwaaraUpdateManager {
         return list
     }
 
+    internal fun evaluateIsNewer(
+        currentVersion: String,
+        currentVersionCode: Int,
+        remoteVersion: String,
+        remoteVersionCode: Int
+    ): Boolean {
+        val cleanRemote = remoteVersion.trim().removePrefix("v")
+        val cleanCurrent = currentVersion.trim().removePrefix("v")
+        if (cleanRemote.isBlank()) return false
+
+        val isSameBaseVersion = cleanRemote.substringBeforeLast("-")
+            .equals(cleanCurrent.substringBeforeLast("-"), ignoreCase = true)
+
+        if (isSameBaseVersion) {
+            return remoteVersionCode > 0 && currentVersionCode > 0 && remoteVersionCode > currentVersionCode
+        }
+        return if (remoteVersionCode > 0 && currentVersionCode > 0) {
+            remoteVersionCode > currentVersionCode
+        } else {
+            isRemoteVersionNewer(cleanCurrent, cleanRemote)
+        }
+    }
+
     private fun fetchManifestUpdateInfo(
         manifestUrl: String,
         currentVersion: String,
         currentVersionCode: Int,
         timeoutMs: Int = 5000,
-        userAgent: String = "A1Swaara-Android"
+        userAgent: String = "A1Swaara-Android",
+        defaultTitleSuffix: String = ""
     ): SwaaraUpdateInfo? {
         val sep = if ('?' in manifestUrl) "&" else "?"
         val url = URL("${manifestUrl}${sep}t=${System.currentTimeMillis()}")
@@ -212,43 +236,46 @@ object SwaaraUpdateManager {
             setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
             setRequestProperty("Pragma", "no-cache")
         }
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-        val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
-        val json = JSONObject(jsonText)
-        val rawVersion = json.optString("version", "").trim().removePrefix("v")
-        if (rawVersion.isBlank()) return null
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(jsonText)
+            val rawVersion = json.optString("version", "").trim().removePrefix("v")
+            if (rawVersion.isBlank()) return null
 
-        val remoteVersionCode = json.optInt("versionCode", 1)
-        val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
-        val isNewer = if (isSameVersion && (remoteVersionCode <= 0 || remoteVersionCode == currentVersionCode)) {
-            false
-        } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
-            remoteVersionCode > currentVersionCode
-        } else {
-            isRemoteVersionNewer(currentVersion, rawVersion)
+            val remoteVersionCode = json.optInt("versionCode", 1)
+            if (!evaluateIsNewer(currentVersion, currentVersionCode, rawVersion, remoteVersionCode)) {
+                return null
+            }
+
+            val rawDl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL)
+            val defaultTitle = if (defaultTitleSuffix.isBlank()) {
+                "A1 Swaara v$rawVersion"
+            } else {
+                "A1 Swaara v$rawVersion $defaultTitleSuffix"
+            }
+            return SwaaraUpdateInfo(
+                version = rawVersion,
+                versionCode = if (remoteVersionCode > 0) remoteVersionCode else currentVersionCode + 1,
+                title = json.optString("title", defaultTitle),
+                changelog = json.optString("changelog", ""),
+                downloadUrl = resolveRelativeAssetUrl(manifestUrl, rawDl),
+                githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
+                forceUpdate = json.optBoolean("forceUpdate", false),
+                sha256 = json.optString("sha256", ""),
+                sizeBytes = json.optLong("sizeBytes", 0L),
+                sizeLabel = json.optString("sizeLabel", ""),
+                patches = parsePatchesJson(json.optJSONArray("patches"), manifestUrl)
+            )
+        } finally {
+            connection.disconnect()
         }
-        if (!isNewer) return null
-
-        val rawDl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL)
-        return SwaaraUpdateInfo(
-            version = rawVersion,
-            versionCode = if (remoteVersionCode > 0) remoteVersionCode else currentVersionCode + 1,
-            title = json.optString("title", "A1 Swaara v$rawVersion"),
-            changelog = json.optString("changelog", ""),
-            downloadUrl = resolveRelativeAssetUrl(manifestUrl, rawDl),
-            githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
-            forceUpdate = json.optBoolean("forceUpdate", false),
-            sha256 = json.optString("sha256", ""),
-            sizeBytes = json.optLong("sizeBytes", 0L),
-            sizeLabel = json.optString("sizeLabel", ""),
-            patches = parsePatchesJson(json.optJSONArray("patches"), manifestUrl)
-        )
     }
 
     /**
      * Primary OTA check function.
      * Implements a 4-Tier Decentralized OTA checking architecture:
-     * Tier 1: Sovereign Firebase Firestore (app_config/update) - unthrottled, independent of GitHub.
+     * Tier 1: Firebase Firestore (app_config/update) - unthrottled, independent of GitHub.
      * Tier 2: Supabase Storage public JSON manifest.
      * Tier 3: GitHub Raw version.json fallback.
      * Tier 4: GitHub Releases API fallback.
@@ -288,49 +315,16 @@ object SwaaraUpdateManager {
 
         if (detectedUpdate == null && isBetaChannel) {
             try {
-                val url = URL("$BETA_VERSION_JSON_URL?t=${System.currentTimeMillis()}")
-                val connection = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    requestMethod = "GET"
-                    setRequestProperty("User-Agent", "A1Swaara-Android-Beta")
-                    setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
-                    setRequestProperty("Pragma", "no-cache")
-                }
-
-                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                    val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(jsonText)
-                    val rawVersion = json.optString("version", "").trim().removePrefix("v")
-
-                    if (rawVersion.isNotBlank()) {
-                        val remoteVersionCode = json.optInt("versionCode", 1)
-                        val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
-                        val isNewer = if (isSameVersion) {
-                            false
-                        } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
-                            remoteVersionCode > currentVersionCode
-                        } else {
-                            isRemoteVersionNewer(currentVersion, rawVersion)
-                        }
-
-                        if (isNewer) {
-                            detectedUpdate = SwaaraUpdateInfo(
-                                version = rawVersion,
-                                versionCode = remoteVersionCode,
-                                title = json.optString("title", "A1 Swaara v$rawVersion (Beta)"),
-                                changelog = json.optString("changelog", ""),
-                                downloadUrl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL),
-                                githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
-                                forceUpdate = json.optBoolean("forceUpdate", false),
-                                sha256 = json.optString("sha256", ""),
-                                sizeBytes = json.optLong("sizeBytes", 0L),
-                                sizeLabel = json.optString("sizeLabel", ""),
-                                patches = parsePatchesJson(json.optJSONArray("patches"))
-                            )
-                            Log.i(TAG, "Beta Channel update discovered: v$rawVersion (code $remoteVersionCode)")
-                        }
-                    }
+                detectedUpdate = fetchManifestUpdateInfo(
+                    manifestUrl = BETA_VERSION_JSON_URL,
+                    currentVersion = currentVersion,
+                    currentVersionCode = currentVersionCode,
+                    timeoutMs = 6000,
+                    userAgent = "A1Swaara-Android-Beta",
+                    defaultTitleSuffix = "(Beta)"
+                )
+                if (detectedUpdate != null) {
+                    Log.i(TAG, "Beta Channel update discovered: v${detectedUpdate.version} (code ${detectedUpdate.versionCode})")
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Beta channel update check failed: ${e.message}")
@@ -338,7 +332,7 @@ object SwaaraUpdateManager {
             // Still fall back to Firestore/GitHub even if Beta is on but Beta raw JSON wasn't checked/newer
         }
         if (detectedUpdate == null) {
-        // 1. Tier 1: Check Firebase Firestore app_config/update (Sovereign primary OTA)
+        // 1. Tier 1: Check Firebase Firestore app_config/update (primary OTA)
         try {
             val firestoreData = SwaaraCloudConfig.getDocument("app_config/update")
             if (firestoreData != null) {
@@ -347,16 +341,7 @@ object SwaaraUpdateManager {
                     ?: (firestoreData["versionCode"]?.toString()?.toIntOrNull() ?: 0)
 
                 if (rawVersion.isNotBlank()) {
-                    val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
-                    val isNewer = if (isSameVersion) {
-                        false
-                    } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
-                        remoteVersionCode > currentVersionCode
-                    } else {
-                        isRemoteVersionNewer(currentVersion, rawVersion)
-                    }
-
-                    if (isNewer) {
+                    if (evaluateIsNewer(currentVersion, currentVersionCode, rawVersion, remoteVersionCode)) {
                         @Suppress("UNCHECKED_CAST")
                         val rawPatches = firestoreData["patches"] as? List<Map<String, Any>>
                         val patches = rawPatches?.mapNotNull { map ->
@@ -398,102 +383,31 @@ object SwaaraUpdateManager {
         // 2. Tier 2: Check Supabase Storage version.json
         if (detectedUpdate == null) {
             try {
-                val url = URL("$SUPABASE_VERSION_URL?t=${System.currentTimeMillis()}")
-                val connection = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    requestMethod = "GET"
-                    setRequestProperty("User-Agent", "A1Swaara-Android")
-                    setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
-                }
-
-                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                    val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(jsonText)
-                    val rawVersion = json.optString("version", "").trim().removePrefix("v")
-                    val remoteVersionCode = json.optInt("versionCode", 0)
-
-                    if (rawVersion.isNotBlank()) {
-                        val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
-                        val isNewer = if (isSameVersion) {
-                            false
-                        } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
-                            remoteVersionCode > currentVersionCode
-                        } else {
-                            isRemoteVersionNewer(currentVersion, rawVersion)
-                        }
-
-                        if (isNewer) {
-                            detectedUpdate = SwaaraUpdateInfo(
-                                version = rawVersion,
-                                versionCode = if (remoteVersionCode > 0) remoteVersionCode else currentVersionCode + 1,
-                                title = json.optString("title", "A1 Swaara v$rawVersion"),
-                                changelog = json.optString("changelog", ""),
-                                downloadUrl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL),
-                                githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
-                                forceUpdate = json.optBoolean("forceUpdate", false),
-                                sha256 = json.optString("sha256", ""),
-                                sizeBytes = json.optLong("sizeBytes", 0L),
-                                sizeLabel = json.optString("sizeLabel", ""),
-                                patches = parsePatchesJson(json.optJSONArray("patches"))
-                            )
-                            Log.i(TAG, "Tier 2 (Supabase) update discovered: v$rawVersion")
-                        }
-                    }
+                detectedUpdate = fetchManifestUpdateInfo(
+                    manifestUrl = SUPABASE_VERSION_URL,
+                    currentVersion = currentVersion,
+                    currentVersionCode = currentVersionCode,
+                    timeoutMs = 6000,
+                    userAgent = "A1Swaara-Android"
+                )
+                if (detectedUpdate != null) {
+                    Log.i(TAG, "Tier 2 (Supabase) update discovered: v${detectedUpdate.version}")
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Tier 2 (Supabase) update check failed: ${e.message}")
             }
         }
 
-        // 3. Tier 3: Check raw version.json (Fast, reliable, with cache-busting timestamp)
-        if (detectedUpdate == null) {
+        // 3. Tier 3: Check raw version.json when distinct from Tier 2
+        if (detectedUpdate == null && VERSION_JSON_URL != SUPABASE_VERSION_URL) {
             try {
-                val url = URL("$VERSION_JSON_URL?t=${System.currentTimeMillis()}")
-                val connection = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                    requestMethod = "GET"
-                    setRequestProperty("User-Agent", "A1Swaara-Android")
-                    setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
-                    setRequestProperty("Pragma", "no-cache")
-                }
-
-                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                    val jsonText = connection.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(jsonText)
-                    val rawVersion = json.optString("version", "").trim().removePrefix("v")
-
-                    if (rawVersion.isNotBlank()) {
-                        val remoteVersionCode = json.optInt("versionCode", 1)
-                        val info = SwaaraUpdateInfo(
-                            version = rawVersion,
-                            versionCode = remoteVersionCode,
-                            title = json.optString("title", "A1 Swaara v$rawVersion"),
-                            changelog = json.optString("changelog", ""),
-                            downloadUrl = json.optString("downloadUrl", DEFAULT_DOWNLOAD_URL),
-                            githubReleaseUrl = json.optString("githubReleaseUrl", RELEASES_URL),
-                            forceUpdate = json.optBoolean("forceUpdate", false),
-                            sha256 = json.optString("sha256", ""),
-                            sizeBytes = json.optLong("sizeBytes", 0L),
-                            sizeLabel = json.optString("sizeLabel", ""),
-                            patches = parsePatchesJson(json.optJSONArray("patches"))
-                        )
-
-                        val isSameVersion = rawVersion.equals(currentVersion, ignoreCase = true)
-                        val isNewer = if (isSameVersion) {
-                            false
-                        } else if (remoteVersionCode > 0 && currentVersionCode > 0) {
-                            remoteVersionCode > currentVersionCode
-                        } else {
-                            isRemoteVersionNewer(currentVersion, rawVersion)
-                        }
-
-                        if (isNewer) {
-                            detectedUpdate = info
-                        }
-                    }
-                }
+                detectedUpdate = fetchManifestUpdateInfo(
+                    manifestUrl = VERSION_JSON_URL,
+                    currentVersion = currentVersion,
+                    currentVersionCode = currentVersionCode,
+                    timeoutMs = 5000,
+                    userAgent = "A1Swaara-Android"
+                )
             } catch (e: Exception) {
                 Log.w(TAG, "Tier 3 (GitHub raw) update check failed: ${e.message}")
             }

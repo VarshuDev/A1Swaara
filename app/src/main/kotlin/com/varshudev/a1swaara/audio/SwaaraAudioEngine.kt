@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class SwaaraEqPreset(val name: String, val levels: List<Float>)
 
 /**
- * Sovereign Audio DSP Engine for A1 Swaara.
+ * Hardware Audio DSP Engine for A1 Swaara.
  * Maintains persistent 5-band hardware equalization, sub-bass enhancement, and 3D virtualizer
  * across all screen lifecycles and background playback in PlayerService.
  */

@@ -81,7 +81,11 @@ object SwaaraBugReportEngine {
                 "--pid=${Process.myPid()}"
             )
         )
-        process.inputStream.bufferedReader().use { it.readText() }
+        try {
+            process.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            process.destroy()
+        }
     }.getOrElse { error ->
         Log.w(TAG, "Failed to capture logcat dump", error)
         "Log dump unavailable: ${error.message}"

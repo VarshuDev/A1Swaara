@@ -18,6 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 data class JamRoomState(
     val roomCode: String,
@@ -104,7 +105,7 @@ object SwaaraJamEngine {
     private var joinedRoomAsListener: String? = null
     private val engineScope = CoroutineScope(Dispatchers.IO)
 
-    private val localVotes = mutableMapOf<Long, Int>()
+    private val localVotes = ConcurrentHashMap<Long, Int>()
 
     // Helper extensions for flexible Map reading across formats
     private fun Map<String, Any?>.optStr(vararg keys: String, default: String = ""): String {
@@ -198,8 +199,8 @@ object SwaaraJamEngine {
     }
 
     fun upvoteQueueItem(itemId: Long) {
-        val cur = localVotes[itemId] ?: 1
-        localVotes[itemId] = cur + 1
+        val currentVotes = _activeQueue.value.firstOrNull { it.id == itemId }?.votes ?: localVotes[itemId] ?: 1
+        localVotes[itemId] = currentVotes + 1
         val updated = _activeQueue.value.map { item ->
             if (item.id == itemId) item.copy(votes = item.votes + 1) else item
         }.sortedByDescending { it.votes }
@@ -500,6 +501,7 @@ object SwaaraJamEngine {
         }
         sessionAuth = null
         joinedRoomAsListener = null
+        localVotes.clear()
 
         _currentRoom.value = null
         _activeDedications.value = emptyList()
@@ -762,7 +764,8 @@ object SwaaraJamEngine {
                     @Suppress("UNCHECKED_CAST")
                     val m = item as Map<String, Any?>
                     val itemId = m.optLong("id", default = System.currentTimeMillis())
-                    val votes = localVotes[itemId] ?: m.optInt("votes", default = 1)
+                    val remoteVotes = m.optInt("votes", default = 1)
+                    val votes = maxOf(remoteVotes, localVotes[itemId] ?: remoteVotes)
                     parsedQueue.add(
                         JamQueueItem(
                             id = itemId,

@@ -20,9 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.coroutineContext
 
 /**
  * Predictive Pre-Caching Engine for A1 Swaara.
@@ -36,6 +39,8 @@ object SwaaraPrecacheEngine {
     private const val PRECACHE_CHUNK_BYTES = 2500000L // 2.5 MB safety buffer
     private const val LOCAL_KEY_PREFIX = "local:"
     private const val DEFAULT_LOOKAHEAD = 3
+    private const val ATTEMPT_COOLDOWN_MS = 10 * 60_000L
+    private const val MAX_TRACKED_ATTEMPTS = 200
 
     internal fun selectUpcomingRemoteTrackIds(
         mediaIds: List<String?>,
@@ -61,10 +66,12 @@ object SwaaraPrecacheEngine {
     }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob() + exceptionHandler)
     private var activeJob: Job? = null
-    private val precachedSongIds = ConcurrentHashMap<String, Long>()
+    private val activeCacheWriter = AtomicReference<CacheWriter?>(null)
+    private val recentAttemptAtMs = ConcurrentHashMap<String, Long>()
 
     fun onTrackTransition(context: Context, player: Player) {
         val appContext = context.applicationContext
+        activeCacheWriter.getAndSet(null)?.cancel()
         activeJob?.cancel()
         activeJob = scope.launch {
             // Small delay to allow the active track to establish its initial network buffers first
@@ -105,11 +112,20 @@ object SwaaraPrecacheEngine {
         )
 
         for (songId in upcomingSongIds) {
-            // Check if already partially or fully cached
+            if (!coroutineContext.isActive) break
+            // Respect actual disk cache state; use recentAttemptAtMs only as a short cooldown
+            // so LRU eviction can re-cache later without permanent stalls.
+            val nowMs = System.currentTimeMillis()
             val alreadyCached = runCatching { cache.isCached(songId, 0, 512 * 1024) }.getOrDefault(false)
-            if (alreadyCached || precachedSongIds.containsKey(songId)) {
+            val lastAttempt = recentAttemptAtMs[songId]
+            if (alreadyCached || (lastAttempt != null && (nowMs - lastAttempt) < ATTEMPT_COOLDOWN_MS)) {
                 continue
             }
+
+            if (recentAttemptAtMs.size >= MAX_TRACKED_ATTEMPTS) {
+                recentAttemptAtMs.clear()
+            }
+            recentAttemptAtMs[songId] = nowMs
 
             try {
                 val audioResult = NewPipeExtractorClient.resolveAudioStream(songId)
@@ -130,9 +146,12 @@ object SwaaraPrecacheEngine {
                     ByteArray(64 * 1024),
                     null
                 )
-
-                cacheWriter.cache()
-                precachedSongIds[songId] = System.currentTimeMillis()
+                activeCacheWriter.set(cacheWriter)
+                try {
+                    cacheWriter.cache()
+                } finally {
+                    activeCacheWriter.compareAndSet(cacheWriter, null)
+                }
                 Log.d(TAG, "Successfully pre-cached chunk for song: $songId")
             } catch (e: CancellationException) {
                 throw e

@@ -19,11 +19,6 @@ import com.varshudev.a1swaara.updater.SwaaraPackageInstaller
 import com.varshudev.a1swaara.updater.SwaaraUpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -149,42 +144,6 @@ class SwaaraOtaWorker(
         } catch (e: Exception) {
             Log.e(TAG, "Background OTA worker error", e)
             Result.retry()
-        }
-    }
-
-    private fun downloadFile(url: String, destination: File): Boolean {
-        return try {
-            if (destination.exists()) destination.delete()
-
-            val client = OkHttpClient.Builder()
-                .followRedirects(true)
-                .followSslRedirects(true)
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .build()
-
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "A1Swaara-Android-BackgroundOTA")
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code}: ${response.message}")
-                }
-                val body = response.body
-                body.byteStream().use { input ->
-                    FileOutputStream(destination).use { output ->
-                        input.copyTo(output, bufferSize = 64 * 1024)
-                        output.flush()
-                    }
-                }
-            }
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed downloading file from $url", e)
-            if (destination.exists()) destination.delete()
-            false
         }
     }
 }

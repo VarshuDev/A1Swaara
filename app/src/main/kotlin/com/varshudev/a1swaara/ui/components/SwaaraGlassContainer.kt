@@ -55,11 +55,11 @@ val SwaaraCyanPurpleGradient = Brush.linearGradient(
 @Composable
 fun SwaaraGlassContainer(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
-    backgroundColor: Color = SwaaraDeepSurface.copy(alpha = 0.85f),
-    borderColor: Color = Color.White.copy(alpha = 0.08f),
-    borderWidth: Dp = 1.dp,
-    shadowElevation: Dp = 6.dp,
+    shape: Shape = RoundedCornerShape(12.dp),
+    backgroundColor: Color = SwaaraDeepSurface,
+    borderColor: Color = Color.White.copy(alpha = 0.06f),
+    borderWidth: Dp = 0.6.dp,
+    shadowElevation: Dp = 0.dp,
     borderBrush: Brush? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -68,19 +68,22 @@ fun SwaaraGlassContainer(
     } else {
         BorderStroke(borderWidth, borderColor)
     }
+    val baseModifier = if (shadowElevation > 0.dp) {
+        modifier.shadow(
+            elevation = shadowElevation,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = 0.45f),
+            spotColor = Color.Black.copy(alpha = 0.45f)
+        )
+    } else {
+        modifier
+    }
     Box(
-        modifier = modifier
-            .shadow(
-                elevation = shadowElevation,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.5f),
-                spotColor = SwaaraViolet.copy(alpha = 0.15f)
-            )
+        modifier = baseModifier
             .clip(shape)
             .background(backgroundColor)
-            .border(
-                border = borderStroke,
-                shape = shape
+            .then(
+                if (borderWidth > 0.dp) Modifier.border(border = borderStroke, shape = shape) else Modifier
             )
     ) {
         content()

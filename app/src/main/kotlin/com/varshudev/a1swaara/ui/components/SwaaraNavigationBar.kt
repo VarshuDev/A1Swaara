@@ -103,10 +103,10 @@ fun SwaaraNavigationBar(
                         label = "iconColor"
                     )
 
-                    val pillBgColor by animateColorAsState(
-                        targetValue = if (isSelected) SwaaraElevatedSurface else Color.Transparent,
+                    val indicatorColor by animateColorAsState(
+                        targetValue = if (isSelected) SwaaraMagenta.copy(alpha = 0.16f) else Color.Transparent,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "pillBgColor"
+                        label = "indicatorColor"
                     )
 
                     Column(
@@ -122,15 +122,22 @@ fun SwaaraNavigationBar(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onTabSelected(item.index)
                             }
-                            .background(pillBgColor)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(id = item.iconId),
-                            contentDescription = item.title,
-                            tint = iconColor,
-                            modifier = Modifier.size(21.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(indicatorColor)
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = item.iconId),
+                                contentDescription = item.title,
+                                tint = iconColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Text(
                             text = item.title,
                             color = iconColor,

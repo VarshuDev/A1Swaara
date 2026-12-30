@@ -12,7 +12,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Sovereign Loop Counter & A-B Hook Window Engine for A1 Swaara.
+ * Loop Counter & A-B Hook Window Engine for A1 Swaara.
  * Handles exact song repeat counts (e.g. 1x..10x) AND 15s/30s A-B Hook looping.
  */
 object SwaaraLoopCounter {

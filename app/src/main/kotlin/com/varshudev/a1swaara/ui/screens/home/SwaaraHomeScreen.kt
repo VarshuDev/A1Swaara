@@ -139,7 +139,7 @@ private enum class SpotlightSlideType {
     REMOTE_PROMO,
     FEATURED_TRACK,
     WRAPPED_RECAP,
-    HOLIDAY_CLASSICS
+    NEW_YEAR_2027
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -672,8 +672,8 @@ fun SwaaraHomeScreen(
         }
     }
 
-    var christmasSnowEnabled by remember {
-        mutableStateOf(userPrefs.getBoolean("christmas_snow_enabled", true))
+    var newYearGlowEnabled by remember {
+        mutableStateOf(userPrefs.getBoolean("new_year_2027_glow_enabled", true))
     }
 
     val ambientSpotlightArt = remember(liveTrendingSongs, quickGridItems, communitySongs) {
@@ -1139,7 +1139,7 @@ fun SwaaraHomeScreen(
                             if (uiPatch.promoCard != null) add(SpotlightSlideType.REMOTE_PROMO)
                             if (spotlightTrack != null) add(SpotlightSlideType.FEATURED_TRACK)
                             if (effectiveShowWrap) add(SpotlightSlideType.WRAPPED_RECAP)
-                            if (uiPatch.showHolidayCard) add(SpotlightSlideType.HOLIDAY_CLASSICS)
+                            if (uiPatch.showHolidayCard) add(SpotlightSlideType.NEW_YEAR_2027)
                         }
                     }
                 }
@@ -1202,16 +1202,16 @@ fun SwaaraHomeScreen(
                                 )
                             }
 
-                            SpotlightSlideType.HOLIDAY_CLASSICS -> {
-                                SwaaraChristmasHeroCard(
-                                    snowEnabled = christmasSnowEnabled,
-                                    onToggleSnow = {
-                                        val next = !christmasSnowEnabled
-                                        christmasSnowEnabled = next
-                                        userPrefs.edit().putBoolean("christmas_snow_enabled", next).apply()
+                            SpotlightSlideType.NEW_YEAR_2027 -> {
+                                SwaaraNewYearHeroCard(
+                                    glowEnabled = newYearGlowEnabled,
+                                    onToggleGlow = {
+                                        val next = !newYearGlowEnabled
+                                        newYearGlowEnabled = next
+                                        userPrefs.edit().putBoolean("new_year_2027_glow_enabled", next).apply()
                                     },
-                                    onPlayHolidayMix = {
-                                        searchRoute.global("Christmas holiday acoustic hits")
+                                    onPlayNewYearMix = {
+                                        searchRoute.global("New Year 2027 party midnight hits")
                                     },
                                     useOuterPadding = false,
                                     modifier = Modifier.height(186.dp)
@@ -1637,8 +1637,8 @@ fun SwaaraHomeScreen(
             }
         }
 
-        SwaaraChristmasSnowfallOverlay(
-            enabled = christmasSnowEnabled,
+        SwaaraNewYearOverlay(
+            enabled = newYearGlowEnabled,
             modifier = Modifier.matchParentSize()
         )
     }

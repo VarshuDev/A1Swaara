@@ -140,6 +140,50 @@ class SwaaraRecommendationEngineTest {
     }
 
     @Test
+    fun `test rerankRadioQueue interleaves collabs, avoids tail monopolies, and excludes existing queue ids`() {
+        fun makeItem(id: String, title: String, artist: String): MediaItem {
+            return MediaItem.Builder()
+                .setMediaId(id)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(artist)
+                        .build()
+                )
+                .build()
+        }
+
+        val current = makeItem("c1", "Tum Hi Ho (Slowed Lo-Fi)", "Arijit Singh")
+        val profile = SwaaraRecommendationEngine.analyzeProfile("Tum Hi Ho (Slowed Lo-Fi)", "Arijit Singh")
+        assertEquals("hindi", profile.language)
+        assertEquals("chill", profile.mood)
+
+        val candidates = listOf(
+            makeItem("a1", "Track 1", "Arijit Singh"),
+            makeItem("a2", "Track 2", "Arijit Singh, Pritam"),
+            makeItem("a3", "Track 3", "Arijit Singh"),
+            makeItem("a4", "Track 4", "Arijit Singh"),
+            makeItem("a5", "Track 5", "Arijit Singh"),
+            makeItem("b1", "Track B1", "Pritam"),
+            makeItem("b2", "Track B2", "Shreya Ghoshal"),
+            makeItem("q1", "Already Queued", "Pritam")
+        )
+
+        val reranked = SwaaraRecommendationEngine.rerankRadioQueue(
+            currentTrack = current,
+            candidates = candidates,
+            existingQueueIds = setOf("q1")
+        )
+
+        assertFalse(reranked.any { it.mediaId == "q1" })
+        // After 2 Arijit Singh tracks, the 3rd must break to another artist instead of playing a3 immediately
+        assertFalse(reranked[2].mediaMetadata.artist?.toString().orEmpty().startsWith("Arijit"))
+        // Deferred Arijit tracks should re-interleave rather than piling up 3 consecutive times at the end
+        val tailArtists = reranked.takeLast(3).map { it.mediaMetadata.artist?.toString().orEmpty() }
+        assertFalse(tailArtists.all { it.startsWith("Arijit") })
+    }
+
+    @Test
     fun `test buildFeedQueries creates personalized contextual queries`() {
         val queries = SwaaraRecommendationEngine.buildFeedQueries(
             lang = "for_you",

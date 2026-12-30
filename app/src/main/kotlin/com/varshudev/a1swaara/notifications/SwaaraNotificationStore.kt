@@ -94,6 +94,7 @@ object SwaaraNotificationStore {
     private const val PREFS_NAME = "a1swaara_notification_center_store"
     private const val KEY_NOTIFICATIONS = "key_notifications_json_v1"
     private const val KEY_SEEDED = "key_seeded_defaults"
+    private const val KEY_NY2027_GREETED = "key_greeted_new_year_2027_v1"
     private const val MAX_ITEMS = 50
 
     private val mutex = Mutex()
@@ -143,9 +144,9 @@ object SwaaraNotificationStore {
                 val seedItems = listOf(
                     SwaaraNotificationItem(
                         id = "seed_studio_lossless",
-                        title = "320 KBPS Studio Audio Engine Active",
-                        message = "Welcome to A1 Swaara. Enjoy studio-grade lossless playback, personalized acoustic pacing, and dynamic parametric EQ.",
-                        timestamp = System.currentTimeMillis(),
+                        title = "Opus Audio & DSP Engine Active",
+                        message = "Welcome to A1 Swaara. Enjoy native YouTube Opus/AAC playback, adaptive queue pacing, and 5-band hardware EQ.",
+                        timestamp = System.currentTimeMillis() - 1000L * 60L * 5L,
                         type = SwaaraNotificationType.ANNOUNCEMENT
                     ),
                     SwaaraNotificationItem(
@@ -159,6 +160,21 @@ object SwaaraNotificationStore {
                 list.addAll(seedItems)
                 persistListLocked(prefs, list)
                 prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+            }
+
+            if (!prefs.getBoolean(KEY_NY2027_GREETED, false)) {
+                val greetingItem = SwaaraNotificationItem(
+                    id = "seed_new_year_2027",
+                    title = "Happy New Year 2027 from A1 Swaara",
+                    message = "Wishing every listener a great year ahead — thanks for listening with us. Enjoy midnight drops, crisp Opus audio, and synced sessions.",
+                    timestamp = System.currentTimeMillis(),
+                    type = SwaaraNotificationType.ANNOUNCEMENT,
+                    playQuery = "New Year 2027 party midnight hits"
+                )
+                list.removeAll { it.id == greetingItem.id }
+                list.add(0, greetingItem)
+                persistListLocked(prefs, list)
+                prefs.edit().putBoolean(KEY_NY2027_GREETED, true).apply()
             }
 
             updateStateFlows(list)

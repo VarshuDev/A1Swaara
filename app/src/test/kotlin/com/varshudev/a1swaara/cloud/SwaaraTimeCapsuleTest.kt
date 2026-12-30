@@ -55,6 +55,8 @@ class SwaaraTimeCapsuleTest {
     @Test
     fun `code extraction and firestore round trip preserve capsule data`() {
         assertEquals("CAP7X9A", SwaaraTimeCapsuleEngine.extractCodeFromInput("https://a1swaara.vercel.app/capsule/cap7x9a?src=ig"))
+        assertEquals("CAP7X9A", SwaaraTimeCapsuleEngine.extractCodeFromInput("https://a1swaara.vercel.app/capsule/cap7x9a/"))
+        assertEquals("CAP7X9A", SwaaraTimeCapsuleEngine.extractCodeFromInput("https://a1swaara.vercel.app/capsule/?code=cap7x9a#share"))
         assertEquals("CAP7X9A", SwaaraTimeCapsuleEngine.extractCodeFromInput("  cap-7x9a "))
 
         val cap = sampleCapsule(CapsuleUnlockType.PLAY_COUNT, target = 10L)

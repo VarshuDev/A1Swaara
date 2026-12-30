@@ -126,7 +126,10 @@ class DatabaseAutoBackupWorker(
             .takeIf(String::isNotBlank)
             ?.let(Uri::parse)
             ?.let { savedUri ->
-                if (resolver.openOutputStream(savedUri) != null) return savedUri
+                val existsAndReadable = runCatching {
+                    resolver.openInputStream(savedUri)?.use { true } ?: false
+                }.getOrDefault(false)
+                if (existsAndReadable) return savedUri
             }
 
         findExistingBackupDocumentUri(treeUri)?.let { existing ->

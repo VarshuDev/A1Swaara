@@ -41,7 +41,7 @@ data class SwaaraConnectTransferCommand(
 )
 
 /**
- * Sovereign Cross-Device Handoff & Remote Control Engine for A1 Swaara.
+ * Cross-Device Handoff & Remote Control Engine for A1 Swaara.
  * Allows instant, zero-latency playback transfer between Android, Windows PC, and Web.
  */
 object SwaaraConnectEngine {
@@ -93,7 +93,7 @@ object SwaaraConnectEngine {
 
     private suspend fun publishLocalPresence(binder: PlayerService.Binder?) {
         val snapshot = withContext(Dispatchers.Main) {
-            val player = binder?.player
+            val player = (binder ?: PlayerService.activeBinder.value)?.player
             val currentItem = player?.currentMediaItem
             val metadata = currentItem?.mediaMetadata
             mapOf<String, Any?>(
@@ -175,7 +175,7 @@ object SwaaraConnectEngine {
         binder: PlayerService.Binder?
     ): Boolean {
         val commandData = withContext(Dispatchers.Main) {
-            val player = binder?.player ?: return@withContext null
+            val player = (binder ?: PlayerService.activeBinder.value)?.player ?: return@withContext null
             val currentItem = player.currentMediaItem ?: return@withContext null
             val metadata = currentItem.mediaMetadata
             mapOf<String, Any?>(
@@ -257,11 +257,11 @@ object SwaaraConnectEngine {
                     )
                 }
             }
-            "REMOTE_PLAY" -> withContext(Dispatchers.Main) { binder?.player?.play() }
-            "REMOTE_PAUSE" -> withContext(Dispatchers.Main) { binder?.player?.pause() }
-            "REMOTE_NEXT" -> withContext(Dispatchers.Main) { binder?.player?.seekToNext() }
-            "REMOTE_PREV" -> withContext(Dispatchers.Main) { binder?.player?.seekToPrevious() }
-            "REMOTE_SEEK" -> withContext(Dispatchers.Main) { binder?.player?.seekTo(positionMs) }
+            "REMOTE_PLAY" -> withContext(Dispatchers.Main) { (binder ?: PlayerService.activeBinder.value)?.player?.play() }
+            "REMOTE_PAUSE" -> withContext(Dispatchers.Main) { (binder ?: PlayerService.activeBinder.value)?.player?.pause() }
+            "REMOTE_NEXT" -> withContext(Dispatchers.Main) { (binder ?: PlayerService.activeBinder.value)?.player?.seekToNext() }
+            "REMOTE_PREV" -> withContext(Dispatchers.Main) { (binder ?: PlayerService.activeBinder.value)?.player?.seekToPrevious() }
+            "REMOTE_SEEK" -> withContext(Dispatchers.Main) { (binder ?: PlayerService.activeBinder.value)?.player?.seekTo(positionMs) }
         }
     }
 

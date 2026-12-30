@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>High-Performance Sovereign Audio Streaming Engine &amp; Studio Suite (Native Android Kotlin Source).</strong>
+  <strong>Privacy-Focused YouTube Audio Client &amp; Android DSP Suite (Native Kotlin Source).</strong>
 </p>
 
 <p align="center">
@@ -36,13 +36,13 @@
 
 ## <img src="assets/icons/signal-core.svg" width="22" height="22" align="center" /> What is A1 Swaara?
 
-**A1 Swaara** is a sovereign, high-fidelity music streaming application for Android engineered from the ground up on modern Android architecture: **Kotlin 2.x, Jetpack Compose Material 3, AndroidX Media3 ExoPlayer, Room SQLite, and Supabase**.
+**A1 Swaara** is an open-source, privacy-focused YouTube audio client and Android DSP application built with **Kotlin 2.x, Jetpack Compose Material 3, AndroidX Media3 ExoPlayer, Room SQLite, and NewPipeExtractor**.
 
-Designed for audiophiles and power users who care about source code sovereignty, A1 Swaara provides unthrottled **320 kbps audio streaming**, real-time synchronized karaoke lyrics, 10-band hardware parametric equalization, and zero interruptive ads or invasive tracking telemetry.
+It resolves native YouTube **WebM/Opus (itag 251, ~160 kbps VBR, 48 kHz)** and **M4A/AAC (itag 140, 128 kbps)** audio streams without third-party ad networks or analytics SDKs, paired with synced LRCLIB lyrics, a 5-band hardware Android equalizer + bass/virtualizer DSP pipeline, local caching, and optional cloud room/account features.
 
 ```
 +──────────────────────────────────────────────────────────────────────────+
-│  NATIVE ANDROID SUITE: A1 SWAARA SOURCE REPOSITORY                       │
+│  NATIVE ANDROID CLIENT: A1 SWAARA SOURCE REPOSITORY                      │
 │  AUTHOR: VarshuDev (https://github.com/VarshuDev)                        │
 │  STACK: KOTLIN 2.X * JETPACK COMPOSE M3 * MEDIA3 EXOPLAYER * ROOM        │
 +──────────────────────────────────────────────────────────────────────────+
@@ -52,7 +52,7 @@ Designed for audiophiles and power users who care about source code sovereignty,
 
 ## <img src="assets/icons/architecture-mesh.svg" width="22" height="22" align="center" /> Architecture &amp; Codebase Tour
 
-A1 Swaara follows a modular, reactive Clean Architecture pattern separating UI presentation, playback engines, and data stores:
+A1 Swaara separates Compose UI presentation, Media3 playback & DSP audio processing, NewPipe/InnerTube stream resolution, and Room SQLite persistence:
 
 <p align="center">
   <img src="assets/promo/architecture.svg" alt="A1 Swaara Android Native Architecture" width="100%" />
@@ -62,24 +62,24 @@ A1 Swaara follows a modular, reactive Clean Architecture pattern separating UI p
 
 ```
 app/src/main/kotlin/com/varshudev/a1swaara/
-├── cloud/              # Cloud synchronization & collaborative services
-│   ├── SwaaraAccountSyncEngine.kt   # Two-way sync between Room DB and Supabase
+├── audio/              # Hardware 5-band Equalizer, BassBoost, Virtualizer, FFT Visualizer
+├── cloud/              # Account merge sync, Live Jam rooms, Connect handoff, Time Capsules
+│   ├── SwaaraAccountSyncEngine.kt   # Two-way sync between Room DB and Supabase/Firestore
 │   ├── SwaaraJamEngine.kt           # Real-time group listening sessions (Jam)
-│   ├── SwaaraRemoteConfig.kt        # Dynamic instance & bitrate failover
-│   └── SwaaraTopListenerManager.kt  # Listener hours calculation & leaderboard
-├── downloader/         # Background audio download manager & offline cache
-├── extractor/          # Stream extractor negotiation & metadata parsers
-├── models/             # Immutable data models (Song, Album, Artist, Playlist, Lyrics)
-├── player/             # Media3 playback service & gapless crossfade engine
-├── preferences/        # Datastore audio quality & theme settings
-├── repositories/       # Room SQLite database entities & offline storage
-├── service/            # Android foreground playback service & lockscreen controls
-├── ui/                 # Declarative Jetpack Compose Material 3 presentation
-│   ├── components/     # Reusable UI widgets (NowPlaying, EqualizerDeck, StorySheet)
-│   └── screens/        # Full navigation screens (Home, Player, Jam, Podcasts, Profile)
-├── updater/            # In-app OTA update manager (GitHub Releases API)
-├── utils/              # Hardware canvas story exporter & synced lyrics parsers
-└── work/               # Android WorkManager background sync workers
+│   ├── SwaaraRemoteConfig.kt        # Remote manifest & fallback configuration
+│   └── SwaaraTopListenerManager.kt  # Listening hours calculation & leaderboard
+├── downloader/         # Media3 CacheWriter offline downloads & pre-caching engine
+├── extractor/          # NewPipeExtractor audio/video stream negotiation & DNS fallback
+├── models/             # Room entities & immutable domain models
+├── player/             # Crossfade engine, A-B loop counter & Hook Clipper
+├── preferences/        # SharedPreferences/KV quality & appearance settings
+├── recommendation/     # Harmonic queue reranking & artist pacing engine
+├── repositories/       # Room SQLite repositories & InnerTube data access
+├── service/            # Foreground Media3 playback service & notification controls
+├── ui/                 # Declarative Jetpack Compose Material 3 screens & components
+├── updater/            # Multi-tier OTA manifest checker, delta patcher & PackageInstaller
+├── utils/              # Synchronized lyrics parser, story exporter, HTTP retry planner
+└── work/               # WorkManager background Smart Stash, OTA & DB backup workers
 ```
 
 ---
@@ -89,13 +89,13 @@ app/src/main/kotlin/com/varshudev/a1swaara/
 <table align="center" width="100%">
   <tr>
     <td width="50%" align="center">
-      <strong><img src="assets/icons/music-bars.svg" width="18" height="18" align="center" /> Now Playing &amp; Synced Karaoke Lyrics</strong><br>
-      <em>Dynamic ambient backlight glow with real-time timestamped word tracking.</em><br><br>
+      <strong><img src="assets/icons/music-bars.svg" width="18" height="18" align="center" /> Now Playing &amp; Synced Lyrics</strong><br>
+      <em>Dynamic artwork-reactive palette with real-time timestamped lyrics.</em><br><br>
       <img src="assets/promo/showcase_player.jpg" alt="A1 Swaara Now Playing & Synced Lyrics" width="100%" />
     </td>
     <td width="50%" align="center">
-      <strong><img src="assets/icons/equalizer-knob.svg" width="18" height="18" align="center" /> 10-Band Studio Equalizer &amp; Bass Pump</strong><br>
-      <em>Hardware DSP shaping, +12dB sub-harmonic bass, and 9:16 Story Creator.</em><br><br>
+      <strong><img src="assets/icons/equalizer-knob.svg" width="18" height="18" align="center" /> 5-Band Hardware DSP &amp; Visualizer</strong><br>
+      <em>Android Equalizer + BassBoost + Virtualizer DSP and 9:16 Story Creator.</em><br><br>
       <img src="assets/promo/showcase_studio.jpg" alt="A1 Swaara Studio Equalizer" width="100%" />
     </td>
   </tr>
@@ -105,33 +105,31 @@ app/src/main/kotlin/com/varshudev/a1swaara/
 
 ## <img src="assets/icons/signal-core.svg" width="22" height="22" align="center" /> Core Engines in Code
 
-### 1. <img src="assets/icons/headphones.svg" width="20" height="20" align="center" /> 32-Bit Float PCM Audio &amp; Media3 ExoPlayer
-- Implemented in `com.varshudev.a1swaara.player`.
-- Directly outputs **32-bit floating-point PCM audio** to Android hardware sinks and external USB DACs, preserving full dynamic range.
-- **Unthrottled Stream Selection**: Prioritizes 251 kbps OPUS and 256 kbps AAC direct streams.
-- **240s Anti-Stutter Lookahead Buffer**: Pre-caches audio to eliminate buffering interruptions on mobile cellular networks.
+### 1. <img src="assets/icons/headphones.svg" width="20" height="20" align="center" /> Native YouTube Opus/AAC Streaming &amp; Hardware DSP
+- Implemented in `com.varshudev.a1swaara.extractor` and `com.varshudev.a1swaara.audio`.
+- Resolves direct YouTube streams via NewPipeExtractor, ranking **OPUS (WebM, itag 251, ~160 kbps VBR / 48 kHz)** above **M4A/AAC (itag 140, 128 kbps)** in `Maximum`/`Auto` mode, with `Normal` (~128 kbps) and `High` (~192 kbps target) quality modes and DNS fallback.
+- Drives Android's session-bound 5-band hardware `Equalizer` (60 Hz, 230 Hz, 910 Hz, 3.6 kHz, 14 kHz), `BassBoost`, `Virtualizer`, Boom/Tube Warmth presets, and a 60 FPS hardware FFT `Visualizer` in `SwaaraVisualizerEngine`.
+- Uses Media3 `CacheWriter` pre-caching (`SwaaraPrecacheEngine` / `SwaaraSmartStashWorker`) to buffer upcoming queue tracks ahead of playback.
 
-### 2. <img src="assets/icons/microphone.svg" width="20" height="20" align="center" /> Synchronized Karaoke Lyrics Engine
+### 2. <img src="assets/icons/microphone.svg" width="20" height="20" align="center" /> Synchronized Lyrics Engine
 - Implemented in `com.varshudev.a1swaara.utils.SynchronizedLyrics`.
-- Extracts and parses YouTube timestamped transcripts and standard LRC formats.
-- Real-time auto-scroll animation synced to ExoPlayer playback timestamps with tactile line jumping.
+- Fetches and parses LRC timestamps from LRCLIB / KuGou and YouTube captions, with binary-search line tracking and tap-to-seek sync.
 
-### 3. <img src="assets/icons/canvas-story.svg" width="20" height="20" align="center" /> 9:16 Social Story Canvas Studio
+### 3. <img src="assets/icons/canvas-story.svg" width="20" height="20" align="center" /> 9:16 Social Story Canvas Exporter
 - Implemented in `com.varshudev.a1swaara.utils.SwaaraStoryExporter`.
-- Uses native Android hardware `Canvas` rendering to generate high-resolution 9:16 vertical cards (1080×1920) for Instagram and WhatsApp Stories.
-- Renders dynamic audio waveforms, blurred album art backgrounds (`FastBlur.kt`), and customizable 60-character vibe quotes.
+- Renders vertical 9:16 cards and clipped video exports (1080×1920) on Android `Canvas` with blurred artwork (`FastBlur.kt`) and waveform overlays.
 
-### 4. <img src="assets/icons/jam-users.svg" width="20" height="20" align="center" /> Real-Time Jam &amp; Collaborative Listening
+### 4. <img src="assets/icons/jam-users.svg" width="20" height="20" align="center" /> Live Jam &amp; Collaborative Listening
 - Implemented in `com.varshudev.a1swaara.cloud.SwaaraJamEngine`.
-- Enables real-time synchronized playback across friends via peer session tokens and Supabase WebSockets.
+- Synchronizes playback state, shared queue votes, dedications, and vibes between host and listeners across Firestore and Supabase.
 
-### 5. <img src="assets/icons/sync-loop.svg" width="20" height="20" align="center" /> 1-Click Multi-Platform Playlist Importer
+### 5. <img src="assets/icons/sync-loop.svg" width="20" height="20" align="center" /> Playlist Importer (YouTube &amp; Spotify Metadata Matching)
 - Implemented in `com.varshudev.a1swaara.utils.PlaylistImporter`.
-- Migrates existing playlists directly from **Spotify**, **YouTube Music**, or **CSV exports** without requiring authentication tokens.
+- Imports YouTube Music playlists directly by browse ID and maps public Spotify playlist tracklists onto YouTube Music search results—all playback still streams from YouTube.
 
-### 6. <img src="assets/icons/podcast-mic.svg" width="20" height="20" align="center" /> Native Podcasts &amp; Spoken Audio Hub
-- Implemented in `com.varshudev.a1swaara.ui.screens.podcast`.
-- Segregated spoken audio feed featuring top serial podcasts (Tech &amp; AI, Mindset &amp; Growth, Business, and True Crime) with dedicated episode bookmarking.
+### 6. <img src="assets/icons/podcast-mic.svg" width="20" height="20" align="center" /> Podcasts &amp; Spoken Audio Feed
+- Implemented in `com.varshudev.a1swaara.podcast.SwaaraPodcastFeedClient`.
+- Queries YouTube InnerTube for full-length podcasts and interviews by genre with fallback curated episodes.
 
 ---
 
@@ -190,28 +188,28 @@ user data. Commit generated schemas and add migration tests for every version ch
 
 | Category | Component / Library | Purpose |
 | :--- | :--- | :--- |
-| **Language** | Kotlin 2.x | Modern functional language &amp; coroutines |
+| **Language** | Kotlin 2.x | Coroutines, flows, and Android application logic |
 | **UI Framework** | Jetpack Compose M3 | Declarative reactive UI with Material You theming |
-| **Audio Engine** | AndroidX Media3 ExoPlayer | Audio pipeline, foreground service, floating PCM |
+| **Audio Engine** | AndroidX Media3 ExoPlayer | Adaptive audio playback, caching, foreground service |
 | **Local Database** | Room SQLite + KSP | Offline music library, favorites, and listening history |
-| **Networking** | OkHttp 5 / HTTP/3 QUIC | Resilient media streaming and API extraction |
-| **Cloud Services** | Supabase REST / Firestore REST | Account merge, leaderboard stats, and community features |
-| **Image Pipeline** | Coil 3.x | High-performance asynchronous album art loading |
-| **Stream Extraction**| NewPipeExtractor | Open-source streaming protocol resolution |
-| **Background Sync** | AndroidX WorkManager | Idempotent daily stats sync and background updates |
+| **Networking** | OkHttp 5 / HTTP/3 QUIC | Resilient media streaming and InnerTube API extraction |
+| **Cloud Services** | Supabase REST / Firestore REST | Account merge, leaderboard stats, and Live Jam sync |
+| **Image Pipeline** | Coil 3.x | Asynchronous album art loading and caching |
+| **Stream Extraction** | NewPipeExtractor | YouTube audio/video format extraction (Opus itag 251 / AAC) |
+| **Background Sync** | AndroidX WorkManager | Smart Stash pre-caching, DB backup, background OTA |
 
 ---
 
 ## <img src="assets/icons/package-cube.svg" width="22" height="22" align="center" /> Downloads &amp; Pre-Built APKs
 
-If you want ready-to-install standalone APK packages without compiling from source:
+Ready-to-install standalone APK packages are published in the release repository:
 
-👉 **[Download Pre-Built A1 Swaara APKs from the Release Hub](https://github.com/VarshuDev/A1Swaara_apk/releases)**
+- **[Download Pre-Built A1 Swaara APKs](https://github.com/VarshuDev/A1Swaara_apk/releases)**
 
 ---
 
 ## <img src="assets/icons/crown-author.svg" width="22" height="22" align="center" /> Author &amp; Credits
 
-Engineered, architected, and maintained with care by **[VarshuDev](https://github.com/VarshuDev)**.
+Engineered and maintained by **[VarshuDev](https://github.com/VarshuDev)**.
 
 Released under the **[GNU General Public License v3.0](LICENSE)**.

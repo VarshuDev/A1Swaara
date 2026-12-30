@@ -116,7 +116,12 @@ object SwaaraGuessGameEngine {
         player: Player?,
         extraPool: List<GuessTrackCandidate> = emptyList()
     ) {
-        snapshotPlayback(player)
+        if (_state.value.isLoading) return
+        if (savedMediaItem == null) {
+            snapshotPlayback(player)
+        } else {
+            runCatching { player?.pause() }
+        }
         val highScore = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_HIGH_SCORE, 0)
 
@@ -204,12 +209,13 @@ object SwaaraGuessGameEngine {
                 )
                 // Brief wait for stream preparation before seeking into hook window
                 var waited = 0L
-                while (waited < 4500L && player.duration <= 0L) {
+                while (waited < 4500L && player.duration <= 0L && _state.value.isSnippetPlaying) {
                     delay(150L)
                     waited += 150L
                 }
             }
 
+            if (!_state.value.isSnippetPlaying) return@launch
             val hookStart = computeHookStartMs(player.duration, snippetMs)
             runCatching {
                 player.seekTo(hookStart)

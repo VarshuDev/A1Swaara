@@ -34,7 +34,7 @@ class SwaaraRemoteConfigUiTest {
                 "id": "winter_drop",
                 "badge": "NEW DROP",
                 "title": "Midnight Acoustic",
-                "subtitle": "Handpicked 320 kbps",
+                "subtitle": "Handpicked Opus 251",
                 "ctaText": "Listen",
                 "accentColorHex": "#8B35FF",
                 "actionType": "search",

@@ -3,6 +3,7 @@ package com.varshudev.a1swaara.cloud
 import android.content.Context
 import android.util.Log
 import com.varshudev.a1swaara.Database
+import com.varshudev.a1swaara.internal
 import com.varshudev.a1swaara.models.Playlist
 import com.varshudev.a1swaara.models.Song
 import com.varshudev.a1swaara.models.SongPlaylistMap
@@ -81,29 +82,27 @@ object SwaaraAccountSyncEngine {
 
                 val localFavIds = localFavs.map { it.id }.toSet()
                 val remoteFavSongIds = mutableSetOf<String>()
-                if (remoteFavsJson != null) {
-                    for (i in 0 until remoteFavsJson.length()) {
-                        val item = remoteFavsJson.getJSONObject(i)
-                        val songId = item.getString("song_id")
-                        remoteFavSongIds.add(songId)
+                for (i in 0 until remoteFavsJson.length()) {
+                    val item = remoteFavsJson.getJSONObject(i)
+                    val songId = item.getString("song_id")
+                    remoteFavSongIds.add(songId)
 
-                        // If not present in local, restore into local Room
-                        val title = item.optString("title", "Track")
-                        val artist = item.optString("artist", "Unknown")
-                        val artworkUrl = item.optString("artwork_url").takeIf { it.isNotBlank() && it != "null" }
+                    // If not present in local, restore into local Room
+                    val title = item.optString("title", "Track")
+                    val artist = item.optString("artist", "Unknown")
+                    val artworkUrl = item.optString("artwork_url").takeIf { it.isNotBlank() && it != "null" }
 
-                        val song = Song(
-                            id = songId,
-                            title = title,
-                            artistsText = artist,
-                            durationText = null,
-                            thumbnailUrl = artworkUrl,
-                            likedAt = System.currentTimeMillis()
-                        )
-                        if (songId !in localFavIds) {
-                            Database.insert(song)
-                            Database.like(songId, System.currentTimeMillis())
-                        }
+                    val song = Song(
+                        id = songId,
+                        title = title,
+                        artistsText = artist,
+                        durationText = null,
+                        thumbnailUrl = artworkUrl,
+                        likedAt = System.currentTimeMillis()
+                    )
+                    if (songId !in localFavIds) {
+                        Database.insert(song)
+                        Database.like(songId, System.currentTimeMillis())
                     }
                 }
 
@@ -141,42 +140,40 @@ object SwaaraAccountSyncEngine {
                         "Duplicate cloud playlist names cannot be safely synced"
                     }
                 }
-                if (remotePlaylistsJson != null) {
-                    for (i in 0 until remotePlaylistsJson.length()) {
-                        val pObj = remotePlaylistsJson.getJSONObject(i)
-                        val pId = pObj.getString("id")
-                        val pName = pObj.getString("name")
+                for (i in 0 until remotePlaylistsJson.length()) {
+                    val pObj = remotePlaylistsJson.getJSONObject(i)
+                    val pId = pObj.getString("id")
+                    val pName = pObj.getString("name")
 
-                        val existingMatch = localPreviews.firstOrNull { it.playlist.name == pName }
-                        var targetLocalId = existingMatch?.playlist?.id ?: Database.insert(Playlist(name = pName))
-                        if (targetLocalId <= 0) {
-                            val currentPreviews = Database.playlistPreviewsByNameAsc().first()
-                            targetLocalId = currentPreviews.firstOrNull { it.playlist.name == pName }?.playlist?.id ?: -1L
-                        }
+                    val existingMatch = localPreviews.firstOrNull { it.playlist.name == pName }
+                    var targetLocalId = existingMatch?.playlist?.id ?: Database.insert(Playlist(name = pName))
+                    if (targetLocalId <= 0) {
+                        val currentPreviews = Database.playlistPreviewsByNameAsc().first()
+                        targetLocalId = currentPreviews.firstOrNull { it.playlist.name == pName }?.playlist?.id ?: -1L
+                    }
 
-                        check(targetLocalId > 0) { "Unable to create local playlist" }
-                        // Fetch remote playlist tracks
-                        val tracksJson = SwaaraSupabaseClient.get("user_playlist_tracks", "playlist_id=eq.$pId&order=position.asc", token)
-                            ?: error("Unable to fetch cloud playlist tracks")
-                        if (targetLocalId > 0) {
-                            for (t in 0 until tracksJson.length()) {
-                                val track = tracksJson.getJSONObject(t)
-                                val sId = track.getString("song_id")
-                                val sTitle = track.optString("title", "Track")
-                                val sArtist = track.optString("artist", "Unknown")
-                                val sArtwork = track.optString("artwork_url").takeIf { it.isNotBlank() && it != "null" }
-                                val pos = track.optInt("position", t)
+                    check(targetLocalId > 0) { "Unable to create local playlist" }
+                    // Fetch remote playlist tracks
+                    val tracksJson = SwaaraSupabaseClient.get("user_playlist_tracks", "playlist_id=eq.$pId&order=position.asc", token)
+                        ?: error("Unable to fetch cloud playlist tracks")
+                    Database.internal.runInTransaction {
+                        for (t in 0 until tracksJson.length()) {
+                            val track = tracksJson.getJSONObject(t)
+                            val sId = track.getString("song_id")
+                            val sTitle = track.optString("title", "Track")
+                            val sArtist = track.optString("artist", "Unknown")
+                            val sArtwork = track.optString("artwork_url").takeIf { it.isNotBlank() && it != "null" }
+                            val pos = track.optInt("position", t)
 
-                                val song = Song(
-                                    id = sId,
-                                    title = sTitle,
-                                    artistsText = sArtist,
-                                    durationText = null,
-                                    thumbnailUrl = sArtwork
-                                )
-                                Database.insert(song)
-                                Database.insert(SongPlaylistMap(songId = sId, playlistId = targetLocalId, position = pos))
-                            }
+                            val song = Song(
+                                id = sId,
+                                title = sTitle,
+                                artistsText = sArtist,
+                                durationText = null,
+                                thumbnailUrl = sArtwork
+                            )
+                            Database.insert(song)
+                            Database.insert(SongPlaylistMap(songId = sId, playlistId = targetLocalId, position = pos))
                         }
                     }
                 }
@@ -318,22 +315,24 @@ object SwaaraAccountSyncEngine {
                     if (targetLocalId > 0) {
                         @Suppress("UNCHECKED_CAST")
                         val tracks = (pl["tracks"] as? List<Map<String, Any?>>).orEmpty()
-                        tracks.forEachIndexed { idx, track ->
-                            val sId = track["songId"]?.toString()?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
-                            val sTitle = track["title"]?.toString() ?: "Track"
-                            val sArtist = track["artist"]?.toString() ?: "Unknown"
-                            val sArtwork = track["artworkUrl"]?.toString()?.takeIf { it.isNotBlank() && it != "null" }
-                            val pos = (track["position"] as? Number)?.toInt() ?: idx
-                            Database.insert(
-                                Song(
-                                    id = sId,
-                                    title = sTitle,
-                                    artistsText = sArtist,
-                                    durationText = null,
-                                    thumbnailUrl = sArtwork
+                        Database.internal.runInTransaction {
+                            tracks.forEachIndexed { idx, track ->
+                                val sId = track["songId"]?.toString()?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                                val sTitle = track["title"]?.toString() ?: "Track"
+                                val sArtist = track["artist"]?.toString() ?: "Unknown"
+                                val sArtwork = track["artworkUrl"]?.toString()?.takeIf { it.isNotBlank() && it != "null" }
+                                val pos = (track["position"] as? Number)?.toInt() ?: idx
+                                Database.insert(
+                                    Song(
+                                        id = sId,
+                                        title = sTitle,
+                                        artistsText = sArtist,
+                                        durationText = null,
+                                        thumbnailUrl = sArtwork
+                                    )
                                 )
-                            )
-                            Database.insert(SongPlaylistMap(songId = sId, playlistId = targetLocalId, position = pos))
+                                Database.insert(SongPlaylistMap(songId = sId, playlistId = targetLocalId, position = pos))
+                            }
                         }
                     }
                 }

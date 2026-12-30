@@ -59,9 +59,10 @@ object SwaaraTimeCapsuleEngine {
 
     private val _pendingUnlockReveal = MutableStateFlow<SwaaraTimeCapsule?>(null)
     val pendingUnlockReveal: StateFlow<SwaaraTimeCapsule?> = _pendingUnlockReveal.asStateFlow()
+    private val prefsLock = Any()
 
     fun initialize(context: Context) {
-        val loaded = loadFromPrefs(context)
+        val loaded = synchronized(prefsLock) { loadFromPrefs(context) }
         _capsules.value = loaded
     }
 
@@ -73,9 +74,13 @@ object SwaaraTimeCapsuleEngine {
     }
 
     fun extractCodeFromInput(raw: String): String {
-        val trimmed = raw.trim()
-        val lastSeg = trimmed.substringAfterLast('/').substringBefore('?')
-        return lastSeg.uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "")
+        val trimmed = raw.trim().substringBefore('#')
+        val queryCode = Regex("[?&]code=([^&]+)", RegexOption.IGNORE_CASE)
+            .find(trimmed)
+            ?.groupValues
+            ?.getOrNull(1)
+        val candidate = queryCode ?: trimmed.substringBefore('?').trimEnd('/').substringAfterLast('/')
+        return candidate.uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "")
     }
 
     fun isUnlockSatisfied(
@@ -254,11 +259,12 @@ object SwaaraTimeCapsuleEngine {
     }
 
     fun markOpened(context: Context, code: String) {
-        val current = loadFromPrefs(context).map { cap ->
-            if (cap.code == code) cap.copy(isOpened = true, openedAtMs = cap.openedAtMs ?: System.currentTimeMillis())
-            else cap
+        val current = synchronized(prefsLock) {
+            loadFromPrefs(context).map { cap ->
+                if (cap.code == code) cap.copy(isOpened = true, openedAtMs = cap.openedAtMs ?: System.currentTimeMillis())
+                else cap
+            }.also { saveToPrefs(context, it) }
         }
-        saveToPrefs(context, current)
         _capsules.value = current
         if (_pendingUnlockReveal.value?.code == code) {
             _pendingUnlockReveal.value = null
@@ -266,8 +272,10 @@ object SwaaraTimeCapsuleEngine {
     }
 
     fun deleteCapsule(context: Context, code: String) {
-        val current = loadFromPrefs(context).filterNot { it.code == code }
-        saveToPrefs(context, current)
+        val current = synchronized(prefsLock) {
+            loadFromPrefs(context).filterNot { it.code == code }
+                .also { saveToPrefs(context, it) }
+        }
         _capsules.value = current
     }
 
@@ -324,10 +332,13 @@ object SwaaraTimeCapsuleEngine {
     }
 
     private fun upsertLocalCapsule(context: Context, capsule: SwaaraTimeCapsule) {
-        val current = loadFromPrefs(context).toMutableList()
-        val idx = current.indexOfFirst { it.code.equals(capsule.code, ignoreCase = true) }
-        if (idx >= 0) current[idx] = capsule else current.add(0, capsule)
-        saveToPrefs(context, current)
+        val current = synchronized(prefsLock) {
+            val list = loadFromPrefs(context).toMutableList()
+            val idx = list.indexOfFirst { it.code.equals(capsule.code, ignoreCase = true) }
+            if (idx >= 0) list[idx] = capsule else list.add(0, capsule)
+            saveToPrefs(context, list)
+            list
+        }
         _capsules.value = current
     }
 

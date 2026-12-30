@@ -130,4 +130,36 @@ class NewPipeAudioTrackSelectionTest {
         assertEquals("en.4", switched?.audioTrackId)
         assertEquals("https://example.com/en-160.webm", switched?.content)
     }
+
+    @Test
+    fun `normal quality ignores zero-bitrate unknown streams when known bitrate exists`() {
+        val unknownBitrate = buildStream(
+            id = "0-unk",
+            url = "https://example.com/unk.webm",
+            format = MediaFormat.OPUS,
+            bitrate = 0,
+            trackId = "hi.4",
+            trackName = "Hindi",
+            locale = Locale("hi"),
+            trackType = AudioTrackType.ORIGINAL
+        )
+        val kbps128 = buildStream(
+            id = "251-128",
+            url = "https://example.com/128.webm",
+            format = MediaFormat.OPUS,
+            bitrate = 128,
+            trackId = "hi.4",
+            trackName = "Hindi",
+            locale = Locale("hi"),
+            trackType = AudioTrackType.ORIGINAL
+        )
+
+        val selected = NewPipeExtractorClient.selectDefaultAudioStream(
+            streams = listOf(unknownBitrate, kbps128),
+            quality = PlayerPreferences.AudioQuality.Normal
+        )
+
+        assertNotNull(selected)
+        assertEquals("https://example.com/128.webm", selected?.content)
+    }
 }

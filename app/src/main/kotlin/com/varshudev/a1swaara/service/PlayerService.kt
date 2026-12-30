@@ -103,6 +103,7 @@ import com.varshudev.a1swaara.utils.safeUnregisterReceiver
 import com.varshudev.a1swaara.utils.removeSongFromQueue
 import com.varshudev.a1swaara.utils.setPlaybackPitch
 import com.varshudev.a1swaara.utils.shouldBePlaying
+import com.varshudev.a1swaara.utils.shuffleQueue
 import com.varshudev.a1swaara.utils.thumbnail
 import com.varshudev.a1swaara.utils.timer
 import com.varshudev.a1swaara.utils.toast
@@ -206,6 +207,7 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
     private var queuePersistenceJob: Job? = null
     private var nextTrackPreloadJob: Job? = null
     private var nextTrackPreloadMediaId: String? = null
+    private val isAppendingRadioContinuation = java.util.concurrent.atomic.AtomicBoolean(false)
 
     override var isInvincibilityEnabled by mutableStateOf(false)
 
@@ -575,6 +577,31 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         com.varshudev.a1swaara.player.SwaaraCrossfadeEngine.startCrossfadeMonitor(coroutineScope, player)
         com.varshudev.a1swaara.player.SwaaraLoopCounter.startHookMonitor(coroutineScope, player)
         startJamPlaybackCoordinator()
+        startWidgetProgressTicker()
+    }
+
+    private fun startWidgetProgressTicker() {
+        coroutineScope.launch {
+            while (isActive) {
+                kotlinx.coroutines.delay(5_000L)
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    if (player.shouldBePlaying &&
+                        player.currentMediaItem != null &&
+                        com.varshudev.a1swaara.widget.SwaaraWidgetManager.hasActiveWidgets(this@PlayerService)
+                    ) {
+                        com.varshudev.a1swaara.widget.SwaaraWidgetManager.updateWidgets(
+                            context = this@PlayerService,
+                            mediaItem = player.currentMediaItem,
+                            isPlaying = true,
+                            isLiked = isLikedState.value,
+                            artwork = bitmapProvider.bitmap,
+                            positionMs = player.currentPosition,
+                            durationMs = player.duration.coerceAtLeast(0L)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun startJamPlaybackCoordinator() {
@@ -697,7 +724,9 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
                 mediaItem = null,
                 isPlaying = false,
                 isLiked = false,
-                artwork = null
+                artwork = null,
+                positionMs = 0L,
+                durationMs = 0L
             )
 
             coroutineScope.cancel()
@@ -779,9 +808,6 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
             }
         }
 
-        com.varshudev.a1swaara.player.SwaaraCrossfadeEngine.onTrackTransition(coroutineScope, player)
-        com.varshudev.a1swaara.downloader.SwaaraPrecacheEngine.onTrackTransition(this@PlayerService, player)
-
         if (
             AppearancePreferences.hideExplicit &&
             mediaItem?.mediaMetadata?.extras?.songBundle?.explicit == true
@@ -789,6 +815,9 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
             player.forceSeekToNext()
             return
         }
+
+        com.varshudev.a1swaara.player.SwaaraCrossfadeEngine.onTrackTransition(coroutineScope, player)
+        com.varshudev.a1swaara.downloader.SwaaraPrecacheEngine.onTrackTransition(this@PlayerService, player)
 
         mediaItem?.mediaId?.let {
             playbackRetryManager.reset(it)
@@ -869,22 +898,29 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
 
         val activeRadio = radio
         if (activeRadio != null) {
+            if (!isAppendingRadioContinuation.compareAndSet(false, true)) return
             coroutineScope.launch(Dispatchers.Main) {
-                val rawItems = activeRadio.process()
-                if (rawItems.isEmpty()) return@launch
+                try {
+                    val rawItems = activeRadio.process()
+                    if (rawItems.isEmpty()) return@launch
 
-                val currentQueueIds = (0 until player.mediaItemCount).mapNotNull { idx ->
-                    runCatching { player.getMediaItemAt(idx).mediaId }.getOrNull()
+                    val currentQueueIds = (0 until player.mediaItemCount).mapNotNull { idx ->
+                        runCatching { player.getMediaItemAt(idx).mediaId }.getOrNull()
+                    }
+
+                    val reranked = com.varshudev.a1swaara.recommendation.SwaaraRecommendationEngine.rerankRadioQueue(
+                        currentTrack = player.currentMediaItem,
+                        candidates = rawItems,
+                        recentHistoryIds = currentQueueIds,
+                        existingQueueIds = currentQueueIds.toSet()
+                    ).map { it.withRadioState(activeRadio) }
+
+                    if (reranked.isEmpty()) return@launch
+                    syncCurrentMediaItemRadioState(activeRadio)
+                    player.addMediaItems(reranked)
+                } finally {
+                    isAppendingRadioContinuation.set(false)
                 }
-
-                val reranked = com.varshudev.a1swaara.recommendation.SwaaraRecommendationEngine.rerankRadioQueue(
-                    currentTrack = player.currentMediaItem,
-                    candidates = rawItems,
-                    recentHistoryIds = currentQueueIds
-                ).map { it.withRadioState(activeRadio) }
-
-                syncCurrentMediaItemRadioState(activeRadio)
-                player.addMediaItems(reranked)
             }
         } else {
             val curId = player.currentMediaItem?.mediaId
@@ -1465,7 +1501,9 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
                     mediaItem = player.currentMediaItem,
                     isPlaying = player.shouldBePlaying,
                     isLiked = isLikedState.value,
-                    artwork = bitmapProvider.bitmap
+                    artwork = bitmapProvider.bitmap,
+                    positionMs = player.currentPosition,
+                    durationMs = player.duration.coerceAtLeast(0L)
                 )
             }
         }
@@ -2193,6 +2231,10 @@ class PlayerService : InvincibleService(), Player.Listener, PlaybackStatsListene
         }
         val like by action { _, _ ->
             likeAction()
+        }
+        val shuffle by action { _, _ ->
+            player.shuffleQueue()
+            updateNotification()
         }
     }
 

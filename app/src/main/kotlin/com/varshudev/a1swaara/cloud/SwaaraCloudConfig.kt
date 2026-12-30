@@ -148,7 +148,7 @@ object SwaaraCloudConfig {
                     }
                     return null
                 }
-                val body = response.body?.string() ?: return null
+                val body = response.body.string()
                 val json = JSONObject(body)
                 val fields = json.optJSONObject("fields") ?: return emptyMap()
                 firestoreFieldsToMap(fields)
@@ -185,7 +185,7 @@ object SwaaraCloudConfig {
         return try {
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    Log.e(TAG, "setDocument $cleanPath failed with code ${response.code}: ${response.body?.string()}")
+                    Log.e(TAG, "setDocument $cleanPath failed with code ${response.code}: ${response.body.string()}")
                     false
                 } else {
                     true
@@ -233,7 +233,7 @@ object SwaaraCloudConfig {
         try {
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return emptyList()
-                val body = response.body?.string() ?: return emptyList()
+                val body = response.body.string()
                 val json = JSONObject(body)
                 val documents = json.optJSONArray("documents") ?: return emptyList()
                 for (i in 0 until documents.length()) {
@@ -252,7 +252,7 @@ object SwaaraCloudConfig {
 
     /**
      * Authenticates a Google ID Token directly with Firebase Identity Toolkit (accounts:signInWithIdp).
-     * Used as primary sovereign fallback when Supabase is unreachable or unconfigured.
+     * Used as primary Firebase fallback when Supabase is unreachable or unconfigured.
      */
     fun signInWithGoogleIdToken(googleIdToken: String): SupabaseSession? {
         val url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$API_KEY"
@@ -270,7 +270,7 @@ object SwaaraCloudConfig {
 
         return try {
             httpClient.newCall(request).execute().use { response ->
-                val body = response.body?.string() ?: return null
+                val body = response.body.string()
                 if (!response.isSuccessful) {
                     Log.e(TAG, "Firebase Google signInWithIdp failed [${response.code}]: $body")
                     return null
@@ -320,7 +320,7 @@ object SwaaraCloudConfig {
 
         return try {
             httpClient.newCall(request).execute().use { response ->
-                val body = response.body?.string() ?: return null
+                val body = response.body.string()
                 if (!response.isSuccessful) {
                     Log.w(TAG, "Firebase token refresh failed [${response.code}]: $body")
                     return null

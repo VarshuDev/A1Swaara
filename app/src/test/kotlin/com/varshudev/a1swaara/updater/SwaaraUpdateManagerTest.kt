@@ -29,4 +29,12 @@ class SwaaraUpdateManagerTest {
         assertFalse(SwaaraUpdateManager.isRemoteVersionNewer("2.0.0", "1.99.99"))
         assertFalse(SwaaraUpdateManager.isRemoteVersionNewer("1.0.1", "1.0"))
     }
+
+    @Test
+    fun `evaluateIsNewer supports versionCode bumps on same marketing version`() {
+        assertTrue(SwaaraUpdateManager.evaluateIsNewer("1.0.15", 15, "1.0.15-beta.2", 16))
+        assertTrue(SwaaraUpdateManager.evaluateIsNewer("1.0.15", 15, "1.0.15", 16))
+        assertFalse(SwaaraUpdateManager.evaluateIsNewer("1.0.15", 16, "1.0.15", 16))
+        assertFalse(SwaaraUpdateManager.evaluateIsNewer("1.0.16", 16, "1.0.15", 15))
+    }
 }

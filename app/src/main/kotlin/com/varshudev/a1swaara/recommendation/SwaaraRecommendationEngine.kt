@@ -26,7 +26,7 @@ data class PersonalizedFeedQueries(
 )
 
 /**
- * Sovereign Acoustic Continuum & Recommendation Engine for A1 Swaara.
+ * Acoustic Continuum & Recommendation Engine for A1 Swaara.
  * Implements harmonic queue reranking, anti-fatigue artist pacing, circadian time-of-day slots,
  * and multi-vector user affinity profiles.
  */
@@ -38,6 +38,24 @@ object SwaaraRecommendationEngine {
         "feat", "ft", "featuring", "from", "movie", "album", "soundtrack", "original",
         "lyric", "lyrics", "hd", "4k", "music"
     )
+
+    private val NON_WORD_REGEX = Regex("[^\\p{L}\\p{Nd}\\s]")
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val ARTIST_SPLIT_REGEX = Regex("\\s*(?:,|&|\\band\\b|\\bfeat\\.?\\b|\\bft\\.?\\b|·|×|/|;)\\s*", RegexOption.IGNORE_CASE)
+
+    private val KANNADA_REGEX = Regex("[\\u0C80-\\u0CFF]|kannada|sandalwood|sanjith|hegde|vijay\\s*prakash|puneeth|appu|yash|kgf|charlie|kantara|sapta|tagaru|arjun\\s*janya|charan\\s*raj|raghu\\s*dixit")
+    private val TAMIL_REGEX = Regex("[\\u0B80-\\u0BFF]|tamil|kollywood|anirudh|rahman|yuvan|harris\\s*jayaraj|ilayaraja|santhosh\\s*narayanan|jailer|leo|vikram|beast|dhanush|siva\\s*karthikeyan|rajinikanth")
+    private val TELUGU_REGEX = Regex("[\\u0C00-\\u0C7F]|telugu|tollywood|thaman|devi\\s*sri|dsp|sid\\s*sriram|pushpa|rrr|devara|salaar|kalki|allu\\s*arjun|mahesh\\s*babu|prabhas|keeravani")
+    private val PUNJABI_REGEX = Regex("[\\u0A00-\\u0A7F]|punjabi|sidhu|moose|aujla|diljit|shubh|dhillon|amrit|manak|praak|jaani|hardy|ammy|honey\\s*singh")
+    private val MALAYALAM_REGEX = Regex("[\\u0D00-\\u0D7F]|malayalam|mollywood|sushin\\s*shyam|shaan|vidyasagar|manjummel|avesham|lucifer|mohanlal")
+    private val HINDI_REGEX = Regex("hindi|bollywood|arijit|pritam|shreya|kakkar|badshah|jubin|atif|kk|sonu\\s*nigam|shaan|udit|sanu|amit\\s*trivedi|vishal|darshan")
+    private val ENGLISH_REGEX = Regex("weeknd|taylor|swift|drake|billie|eilish|sheeran|dua\\s*lipa|bieber|eminem|rihanna|post\\s*malone|bruno\\s*mars|coldplay|kendrick")
+    private val LOFI_REGEX = Regex("lofi|lo-fi|chill|midnight|slowed|reverb|ambient|sleep|peace")
+
+    private val MOOD_PARTY_REGEX = Regex("dance|party|club|dj|remix|blast|bass|drop|beat|house|edm")
+    private val MOOD_SAD_REGEX = Regex("sad|broken|pain|tears|alone|melancholy|heartbreak")
+    private val MOOD_ROMANTIC_REGEX = Regex("love|romantic|tum|ishq|pyar|kadhal|prema|beloved")
+    private val MOOD_ENERGETIC_REGEX = Regex("fire|pump|energy|fast|run|power|workout|anthem")
 
     fun getTimeOfDaySlot(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): TimeOfDaySlot {
         return when (hour) {
@@ -51,10 +69,16 @@ object SwaaraRecommendationEngine {
     fun extractKeywords(text: String): Set<String> {
         if (text.isBlank()) return emptySet()
         return text.lowercase()
-            .replace(Regex("[^\\p{L}\\p{Nd}\\s]"), " ")
-            .split(Regex("\\s+"))
+            .replace(NON_WORD_REGEX, " ")
+            .split(WHITESPACE_REGEX)
             .filter { it.length > 2 && it !in STOPWORDS }
             .toSet()
+    }
+
+    private fun extractPrimaryArtistKey(rawArtist: String): String {
+        val trimmed = rawArtist.lowercase().trim()
+        if (trimmed.isBlank()) return ""
+        return trimmed.split(ARTIST_SPLIT_REGEX).firstOrNull { it.isNotBlank() }?.trim() ?: trimmed
     }
 
     fun analyzeProfile(title: String, artist: String): AcousticProfile {
@@ -64,33 +88,35 @@ object SwaaraRecommendationEngine {
         var language: String? = null
         var mood: String? = null
 
-        // Regional Linguistic Matrix Detection
-        if (Regex("[\\u0C80-\\u0CFF]|kannada|sandalwood|sanjith|hegde|vijay\\s*prakash|puneeth|appu|yash|kgf|charlie|kantara|sapta|tagaru|arjun\\s*janya|charan\\s*raj|raghu\\s*dixit").containsMatchIn(combined)) {
+        // Regional Linguistic Matrix Detection (independent of chill/lofi mood modifier)
+        if (KANNADA_REGEX.containsMatchIn(combined)) {
             language = "kannada"
-        } else if (Regex("[\\u0B80-\\u0BFF]|tamil|kollywood|anirudh|rahman|yuvan|harris\\s*jayaraj|ilayaraja|santhosh\\s*narayanan|jailer|leo|vikram|beast|dhanush|siva\\s*karthikeyan|rajinikanth").containsMatchIn(combined)) {
+        } else if (TAMIL_REGEX.containsMatchIn(combined)) {
             language = "tamil"
-        } else if (Regex("[\\u0C00-\\u0C7F]|telugu|tollywood|thaman|devi\\s*sri|dsp|sid\\s*sriram|pushpa|rrr|devara|salaar|kalki|allu\\s*arjun|mahesh\\s*babu|prabhas|keeravani").containsMatchIn(combined)) {
+        } else if (TELUGU_REGEX.containsMatchIn(combined)) {
             language = "telugu"
-        } else if (Regex("[\\u0A00-\\u0A7F]|punjabi|sidhu|moose|aujla|diljit|shubh|dhillon|amrit|manak|praak|jaani|hardy|ammy|honey\\s*singh").containsMatchIn(combined)) {
+        } else if (PUNJABI_REGEX.containsMatchIn(combined)) {
             language = "punjabi"
-        } else if (Regex("[\\u0D00-\\u0D7F]|malayalam|mollywood|sushin\\s*shyam|shaan|vidyasagar|manjummel|avesham|lucifer|mohanlal").containsMatchIn(combined)) {
+        } else if (MALAYALAM_REGEX.containsMatchIn(combined)) {
             language = "malayalam"
-        } else if (Regex("lofi|lo-fi|chill|midnight|slowed|reverb|ambient|sleep|peace").containsMatchIn(combined)) {
-            language = "lofi"
-            mood = "chill"
-        } else if (Regex("hindi|bollywood|arijit|pritam|shreya|kakkar|badshah|jubin|atif|kk|sonu\\s*nigam|shaan|udit|sanu|amit\\s*trivedi|vishal|darshan").containsMatchIn(combined)) {
+        } else if (HINDI_REGEX.containsMatchIn(combined)) {
             language = "hindi"
-        } else if (Regex("weeknd|taylor|swift|drake|billie|eilish|sheeran|dua\\s*lipa|bieber|eminem|rihanna|post\\s*malone|bruno\\s*mars|coldplay|kendrick").containsMatchIn(combined)) {
+        } else if (ENGLISH_REGEX.containsMatchIn(combined)) {
             language = "english"
+        }
+
+        if (LOFI_REGEX.containsMatchIn(combined)) {
+            if (language == null) language = "lofi"
+            mood = "chill"
         }
 
         // Mood Classification
         if (mood == null) {
             mood = when {
-                Regex("dance|party|club|dj|remix|blast|bass|drop|beat|house|edm").containsMatchIn(combined) -> "party"
-                Regex("sad|broken|pain|tears|alone|melancholy|heartbreak").containsMatchIn(combined) -> "melancholic"
-                Regex("love|romantic|tum|ishq|pyar|kadhal|prema|beloved").containsMatchIn(combined) -> "romantic"
-                Regex("fire|pump|energy|fast|run|power|workout|anthem").containsMatchIn(combined) -> "energetic"
+                MOOD_PARTY_REGEX.containsMatchIn(combined) -> "party"
+                MOOD_SAD_REGEX.containsMatchIn(combined) -> "melancholic"
+                MOOD_ROMANTIC_REGEX.containsMatchIn(combined) -> "romantic"
+                MOOD_ENERGETIC_REGEX.containsMatchIn(combined) -> "energetic"
                 else -> "chill"
             }
         }
@@ -175,20 +201,23 @@ object SwaaraRecommendationEngine {
         currentTrack: MediaItem?,
         candidates: List<MediaItem>,
         recentHistoryIds: List<String> = emptyList(),
-        likedSongIds: Set<String> = emptySet()
+        likedSongIds: Set<String> = emptySet(),
+        existingQueueIds: Set<String> = emptySet()
     ): List<MediaItem> {
         if (candidates.isEmpty()) return emptyList()
 
         val currentTitle = currentTrack?.mediaMetadata?.title?.toString().orEmpty()
         val currentArtist = currentTrack?.mediaMetadata?.artist?.toString().orEmpty()
         val currentId = currentTrack?.mediaId.orEmpty()
+        val currentPrimaryArtist = extractPrimaryArtistKey(currentArtist)
+        val initialRecentArtists = if (currentPrimaryArtist.isNotBlank()) listOf(currentPrimaryArtist) else emptyList()
 
-        // Filter out identical current song or blank mediaIds
+        // Filter out identical current song, already-queued items, or blank mediaIds
         val uniqueCandidates = candidates
-            .filter { it.mediaId.isNotBlank() && it.mediaId != currentId }
+            .filter { it.mediaId.isNotBlank() && it.mediaId != currentId && it.mediaId !in existingQueueIds }
             .distinctBy { it.mediaId }
 
-        val scored = uniqueCandidates.map { item ->
+        val remaining = uniqueCandidates.map { item ->
             val title = item.mediaMetadata.title?.toString().orEmpty()
             val artist = item.mediaMetadata.artist?.toString().orEmpty()
             val score = calculateAffinityScore(
@@ -199,33 +228,35 @@ object SwaaraRecommendationEngine {
                 currentArtist = currentArtist,
                 currentId = currentId,
                 recentHistoryIds = recentHistoryIds,
-                likedSongIds = likedSongIds
+                likedSongIds = likedSongIds,
+                recentArtists = initialRecentArtists
             )
             item to score
-        }.sortedByDescending { it.second }
+        }.sortedByDescending { it.second }.toMutableList()
 
-        // Pacing pass: prevent 3 consecutive tracks by the exact same artist
+        // Greedy pacing pass: prevent >2 consecutive tracks by the same primary artist while
+        // re-interleaving held tracks cleanly once another artist breaks the streak.
         val paced = mutableListOf<MediaItem>()
-        val deferred = mutableListOf<MediaItem>()
         var lastArtist = ""
         var artistStreak = 0
 
-        for ((item, _) in scored) {
-            val artist = item.mediaMetadata.artist?.toString()?.lowercase()?.trim().orEmpty()
-            if (artist.isNotBlank() && artist == lastArtist) {
-                if (artistStreak >= 2) {
-                    deferred.add(item)
-                    continue
-                }
+        while (remaining.isNotEmpty()) {
+            val pickIdx = remaining.indexOfFirst { (item, _) ->
+                val artistKey = extractPrimaryArtistKey(item.mediaMetadata.artist?.toString().orEmpty())
+                !(artistKey.isNotBlank() && artistKey == lastArtist && artistStreak >= 2)
+            }.let { idx -> if (idx >= 0) idx else 0 }
+
+            val (picked, _) = remaining.removeAt(pickIdx)
+            val artistKey = extractPrimaryArtistKey(picked.mediaMetadata.artist?.toString().orEmpty())
+            if (artistKey.isNotBlank() && artistKey == lastArtist) {
                 artistStreak++
             } else {
-                lastArtist = artist
+                lastArtist = artistKey
                 artistStreak = 1
             }
-            paced.add(item)
+            paced.add(picked)
         }
 
-        paced.addAll(deferred)
         return paced
     }
 

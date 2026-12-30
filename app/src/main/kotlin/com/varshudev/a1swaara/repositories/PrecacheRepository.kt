@@ -15,5 +15,6 @@ object DatabasePrecacheRepository : PrecacheRepository {
 
     override fun insertMediaItem(mediaItem: MediaItem): Result<Unit> = runCatching {
         transaction { Database.insert(mediaItem) }
-    }.map { Unit }
+        Unit
+    }
 }

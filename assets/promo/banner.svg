@@ -124,7 +124,7 @@
     A1 SWAARA <tspan fill="#ff2daa">ANDROID</tspan>
   </text>
   <text x="50" y="166" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="400" letter-spacing="0.2">
-    Sovereign High-Fidelity Music Streaming Engine &amp; Studio Suite (Native Kotlin Source)
+    Privacy-Focused YouTube Audio Client &amp; Android DSP Suite (Native Kotlin Source)
   </text>
 
   <!-- Bottom Specification Chips -->
@@ -137,7 +137,7 @@
     <!-- Chip 2 -->
     <rect x="180" y="0" width="168" height="34" rx="8" fill="#0d111d" stroke="#1b233a" stroke-width="1"/>
     <circle cx="196" cy="17" r="3.5" fill="#ff2daa"/>
-    <text x="208" y="21" fill="#cbd5e1" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" font-weight="600">320 KBPS CD-LOSSLESS</text>
+    <text x="208" y="21" fill="#cbd5e1" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" font-weight="600">OPUS 48KHZ · ITAG 251</text>
 
     <!-- Chip 3 -->
     <rect x="360" y="0" width="162" height="34" rx="8" fill="#0d111d" stroke="#1b233a" stroke-width="1"/>

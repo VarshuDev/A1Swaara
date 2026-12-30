@@ -51,108 +51,103 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-private val HolidayBurgundy = Color(0xFF8F1526)
-private val HolidayWine = Color(0xFF520D1B)
-private val HolidayPineDeep = Color(0xFF141B19)
-private val HolidayCream = Color(0xFFF6E7CB)
-private val HolidayAmber = Color(0xFFFFD699)
+private val NewYearMidnight = Color(0xFF0E1018)
+private val NewYearSlate = Color(0xFF151824)
+private val NewYearWarmCharcoal = Color(0xFF18141E)
+private val NewYearChampagne = Color(0xFFF6E9D0)
+private val NewYearGold = Color(0xFFE6B85C)
 
-private data class BokehOrb(
+private data class StarlightOrb(
     val xRatio: Float,
     val yRatio: Float,
     val radiusDp: Float,
     val color: Color,
-    val phase: Float,
-    val speed: Float
+    val phase: Float
 )
 
-private data class SnowFlake(
+private data class AmberSpark(
     val xRatio: Float,
     val yOffset: Float,
     val speedMultiplier: Float,
     val radiusDp: Float,
     val alpha: Float,
     val swayAmplitudeDp: Float,
-    val swayCycles: Float,
     val phase: Float
 )
 
 /**
- * Pointer-transparent soft out-of-focus fairy-light photography bokeh + realistic radial snowfall.
+ * Restrained pointer-transparent New Year starlight ember overlay for the Home surface.
  */
 @Composable
-fun SwaaraChristmasSnowfallOverlay(
+fun SwaaraNewYearOverlay(
     enabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
         visible = enabled,
-        enter = fadeIn(tween(600)),
-        exit = fadeOut(tween(400)),
+        enter = fadeIn(tween(500)),
+        exit = fadeOut(tween(350)),
         modifier = modifier
     ) {
         val orbs = remember {
             listOf(
-                BokehOrb(0.82f, 0.14f, 88f, Color(0xFFFFC66C), 0.2f, 1f),
-                BokehOrb(0.90f, 0.30f, 72f, Color(0xFFC92A42), 1.4f, 1f),
-                BokehOrb(0.16f, 0.12f, 68f, Color(0xFFFFD48C), 2.8f, 1f),
-                BokehOrb(0.66f, 0.24f, 76f, Color(0xFFE87A3D), 4.1f, 1f)
+                StarlightOrb(0.84f, 0.14f, 82f, Color(0xFFE6B85C), 0.3f),
+                StarlightOrb(0.18f, 0.12f, 68f, Color(0xFF20CFFF), 2.1f),
+                StarlightOrb(0.72f, 0.28f, 70f, Color(0xFFFF2DAA), 4.0f)
             )
         }
 
-        val flakes = remember {
-            val rng = Random(20261225)
-            List(36) { idx ->
+        val sparks = remember {
+            val rng = Random(20270101)
+            List(22) { idx ->
                 val tier = idx % 3
-                SnowFlake(
+                AmberSpark(
                     xRatio = rng.nextFloat(),
                     yOffset = rng.nextFloat(),
-                    speedMultiplier = listOf(1f, 2f, 3f)[tier],
+                    speedMultiplier = listOf(0.8f, 1.4f, 2.0f)[tier],
                     radiusDp = when (tier) {
-                        0 -> 1.8f
-                        1 -> 3.0f
-                        else -> 5.2f
+                        0 -> 1.6f
+                        1 -> 2.4f
+                        else -> 3.6f
                     },
                     alpha = when (tier) {
-                        0 -> 0.24f
-                        1 -> 0.36f
-                        else -> 0.12f
+                        0 -> 0.22f
+                        1 -> 0.30f
+                        else -> 0.14f
                     },
-                    swayAmplitudeDp = 6f + rng.nextFloat() * 10f,
-                    swayCycles = listOf(1f, 2f)[idx % 2],
+                    swayAmplitudeDp = 4f + rng.nextFloat() * 7f,
                     phase = rng.nextFloat() * (2f * PI.toFloat())
                 )
             }
         }
 
-        val transition = rememberInfiniteTransition(label = "editorialWinter")
+        val transition = rememberInfiniteTransition(label = "newYearStarlight")
         val progress by transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18000, easing = LinearEasing),
+                animation = tween(durationMillis = 20000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "winterDrift"
+            label = "newYearDrift"
         )
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Soft out-of-focus warm photography bokeh washes (only upper ambient zone)
             orbs.forEach { orb ->
-                val driftX = cos(progress * 2f * PI.toFloat() * orb.speed + orb.phase) * 10.dp.toPx()
-                val driftY = sin(progress * 2f * PI.toFloat() * orb.speed + orb.phase) * 8.dp.toPx()
+                val driftX = cos(progress * 2f * PI.toFloat() + orb.phase) * 8.dp.toPx()
+                val driftY = sin(progress * 2f * PI.toFloat() + orb.phase) * 6.dp.toPx()
                 val cx = orb.xRatio * w + driftX
                 val cy = orb.yRatio * h + driftY
                 val r = orb.radiusDp.dp.toPx()
-                val pulse = 0.055f + 0.035f * sin(progress * 2f * PI.toFloat() * 2f + orb.phase)
+                val pulse = 0.04f + 0.025f * sin(progress * 2f * PI.toFloat() * 2f + orb.phase)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             orb.color.copy(alpha = pulse),
-                            orb.color.copy(alpha = pulse * 0.4f),
+                            orb.color.copy(alpha = pulse * 0.35f),
                             Color.Transparent
                         ),
                         center = Offset(cx, cy),
@@ -163,27 +158,26 @@ fun SwaaraChristmasSnowfallOverlay(
                 )
             }
 
-            // Soft radial-blurred falling snow motes (zero sharp hard-edged dots)
-            flakes.forEach { flake ->
-                val rawY = (flake.yOffset + progress * flake.speedMultiplier) % 1f
+            sparks.forEach { spark ->
+                val rawY = (1f - ((spark.yOffset + progress * spark.speedMultiplier) % 1f))
                 val y = rawY * h
-                val swayPx = sin(progress * 2f * PI.toFloat() * flake.swayCycles + flake.phase) *
-                    flake.swayAmplitudeDp.dp.toPx()
-                val x = (flake.xRatio * w + swayPx).coerceIn(0f, w)
-                val radiusPx = flake.radiusDp.dp.toPx()
+                val swayPx = sin(progress * 2f * PI.toFloat() + spark.phase) *
+                    spark.swayAmplitudeDp.dp.toPx()
+                val x = (spark.xRatio * w + swayPx).coerceIn(0f, w)
+                val radiusPx = spark.radiusDp.dp.toPx()
 
                 val edgeFade = when {
-                    rawY < 0.08f -> rawY / 0.08f
-                    rawY > 0.85f -> (1f - rawY) / 0.15f
+                    rawY < 0.12f -> rawY / 0.12f
+                    rawY > 0.88f -> (1f - rawY) / 0.12f
                     else -> 1f
                 }.coerceIn(0f, 1f)
 
-                val a = flake.alpha * edgeFade
+                val a = spark.alpha * edgeFade
                 if (a > 0.01f) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFFFFFAF4).copy(alpha = a),
+                                NewYearChampagne.copy(alpha = a),
                                 Color.Transparent
                             ),
                             center = Offset(x, y),
@@ -199,70 +193,55 @@ fun SwaaraChristmasSnowfallOverlay(
 }
 
 /**
- * Intentionally kept clean — Apple/Spotify editorial holiday aesthetic drops the busy string-lights header divider.
+ * Editorial New Year 2027 Home card with matte midnight background, champagne gold accent, and cover stack.
  */
 @Composable
-fun SwaaraChristmasLightsDivider(modifier: Modifier = Modifier) {
-    // Intentionally empty for a clean editorial Home header.
-}
-
-/**
- * Editorial Holiday Classics feature card (real cover stack collage, warm vignette lighting, white Play Mix pill).
- */
-@Composable
-fun SwaaraChristmasHeroCard(
-    snowEnabled: Boolean,
-    onToggleSnow: () -> Unit,
-    onPlayHolidayMix: () -> Unit,
+fun SwaaraNewYearHeroCard(
+    glowEnabled: Boolean,
+    onToggleGlow: () -> Unit,
+    onPlayNewYearMix: () -> Unit,
     modifier: Modifier = Modifier,
     useOuterPadding: Boolean = true
 ) {
-    val breathTransition = rememberInfiniteTransition(label = "holidayCollageBreath")
+    val breathTransition = rememberInfiniteTransition(label = "newYearCollageBreath")
     val breath by breathTransition.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 1.5f,
+        initialValue = -1.2f,
+        targetValue = 1.2f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = LinearEasing),
+            animation = tween(durationMillis = 4400, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "collageFloat"
+        label = "newYearCollageFloat"
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .then(if (useOuterPadding) Modifier.padding(horizontal = 20.dp, vertical = 6.dp) else Modifier)
-            .shadow(
-                elevation = 20.dp,
-                shape = RoundedCornerShape(24.dp),
-                ambientColor = Color.Black.copy(alpha = 0.65f),
-                spotColor = Color.Black.copy(alpha = 0.65f)
-            )
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        HolidayBurgundy,
-                        HolidayWine,
-                        HolidayPineDeep
+                        NewYearMidnight,
+                        NewYearSlate,
+                        NewYearWarmCharcoal
                     )
                 )
             )
-            .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-            .clickable(onClick = onPlayHolidayMix)
+            .border(0.8.dp, NewYearGold.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onPlayNewYearMix)
     ) {
-        // Warm subtle photographic candlelight wash
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            HolidayAmber.copy(alpha = 0.18f),
+                            NewYearGold.copy(alpha = 0.11f),
                             Color.Transparent
                         ),
-                        center = Offset(120f, 80f),
-                        radius = 420f
+                        center = Offset(100f, 70f),
+                        radius = 380f
                     )
                 )
         )
@@ -270,16 +249,26 @@ fun SwaaraChristmasHeroCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Holiday\nClassics",
-                    color = HolidayCream,
-                    fontSize = 23.sp,
-                    lineHeight = 25.sp,
+                    text = "NEW YEAR 2027",
+                    color = NewYearGold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "Happy\nNew Year",
+                    color = NewYearChampagne,
+                    fontSize = 22.sp,
+                    lineHeight = 24.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-0.5).sp
                 )
@@ -287,13 +276,13 @@ fun SwaaraChristmasHeroCard(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "Fireside acoustics, timeless carols & late-night winter jazz",
-                    color = Color(0xFFFFF4E8).copy(alpha = 0.80f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp
+                    text = "Wishing every listener crisp sound & midnight mixes ahead",
+                    color = NewYearChampagne.copy(alpha = 0.76f),
+                    fontSize = 11.sp,
+                    lineHeight = 14.5.sp
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -301,23 +290,23 @@ fun SwaaraChristmasHeroCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color.White)
-                            .clickable(onClick = onPlayHolidayMix)
-                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                            .clickable(onClick = onPlayNewYearMix)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 painter = painterResource(id = R.drawable.play),
                                 contentDescription = null,
-                                tint = Color(0xFF111114),
+                                tint = Color(0xFF0E1018),
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Play Mix",
-                                color = Color(0xFF111114),
-                                fontSize = 12.sp,
+                                color = Color(0xFF0E1018),
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -325,14 +314,14 @@ fun SwaaraChristmasHeroCard(
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color.White.copy(alpha = 0.11f))
-                            .clickable(onClick = onToggleSnow)
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .clickable(onClick = onToggleGlow)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = if (snowEnabled) "Snow On" else "Snow Off",
-                            color = HolidayCream.copy(alpha = 0.85f),
+                            text = if (glowEnabled) "Lights On" else "Lights Off",
+                            color = NewYearChampagne.copy(alpha = 0.85f),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -342,33 +331,32 @@ fun SwaaraChristmasHeroCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // 3 Fanned Real Holiday Album Covers with subtle parallax breath
             Box(
                 modifier = Modifier
                     .width(134.dp)
                     .height(114.dp),
                 contentAlignment = Alignment.Center
             ) {
-                HolidayFannedCover(
-                    resId = R.drawable.xmas_cover_1,
-                    contentDesc = "Acoustic Christmas Guitar",
+                NewYearFannedCover(
+                    resId = R.drawable.nye_cover_1,
+                    contentDesc = "Midnight Turntable Mix",
                     modifier = Modifier
                         .offset(x = (-22).dp, y = (4f + breath).dp)
-                        .graphicsLayer { rotationZ = -11f }
+                        .graphicsLayer { rotationZ = -9f }
                 )
-                HolidayFannedCover(
-                    resId = R.drawable.xmas_cover_2,
-                    contentDesc = "Winter Warmth Acoustic",
+                NewYearFannedCover(
+                    resId = R.drawable.nye_cover_2,
+                    contentDesc = "Late Night Studio Session",
                     modifier = Modifier
                         .offset(x = 22.dp, y = (2f - breath).dp)
-                        .graphicsLayer { rotationZ = 10f }
+                        .graphicsLayer { rotationZ = 9f }
                 )
-                HolidayFannedCover(
-                    resId = R.drawable.xmas_cover_3,
-                    contentDesc = "Cozy Fireplace Classics",
+                NewYearFannedCover(
+                    resId = R.drawable.nye_cover_3,
+                    contentDesc = "City Skyline Countdown",
                     modifier = Modifier
                         .offset(x = 0.dp, y = (-2f + breath * 0.5f).dp)
-                        .graphicsLayer { rotationZ = -2f }
+                        .graphicsLayer { rotationZ = -1.5f }
                 )
             }
         }
@@ -376,17 +364,17 @@ fun SwaaraChristmasHeroCard(
 }
 
 @Composable
-private fun HolidayFannedCover(
+private fun NewYearFannedCover(
     resId: Int,
     contentDesc: String,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
-            .size(78.dp)
-            .shadow(14.dp, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+            .size(76.dp)
+            .shadow(10.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .border(0.6.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
     ) {
         Image(
             painter = painterResource(id = resId),

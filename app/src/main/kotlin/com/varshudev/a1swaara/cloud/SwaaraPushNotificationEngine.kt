@@ -267,14 +267,14 @@ object SwaaraPushNotificationEngine {
     }
 
     /**
-     * Pushes a stylized Good Morning Sunday notification celebrating weekend acoustic vibes and 320 KBPS audio.
+     * Pushes a Good Morning Sunday notification for weekend acoustic listening.
      */
     private fun postSundayMorningNotification(context: Context) {
         val notifId = "sunday_morning_${System.currentTimeMillis()}"
         val sundayNotif = SwaaraBroadcastNotification(
             id = notifId,
             title = "Good Morning • Sunday Acoustic Vibes",
-            message = "No alarms, no rush. Slow down with acoustic melodies, morning coffee, and 320 KBPS lossless sound on A1 Swaara.",
+            message = "No alarms, no rush. Slow down with acoustic melodies, morning coffee, and HQ Opus sound on A1 Swaara.",
             actionUrl = "https://github.com/VarshuDev/A1Swaara_apk",
             type = "music_drop",
             playQuery = "Acoustic Relaxing Chill Morning"
@@ -319,14 +319,14 @@ object SwaaraPushNotificationEngine {
     }
 
     /**
-     * Pushes a stylized Good Morning Monday notification celebrating high-energy motivation and 320 KBPS audio.
+     * Pushes a Good Morning Monday notification for high-energy workout/focus listening.
      */
     private fun postMondayMorningNotification(context: Context) {
         val notifId = "monday_morning_${System.currentTimeMillis()}"
         val mondayNotif = SwaaraBroadcastNotification(
             id = notifId,
             title = "Good Morning • Monday Energy",
-            message = "Start your week strong with high-energy beats, studio bass boost, and 320 KBPS lossless music on A1 Swaara.",
+            message = "Start your week strong with high-energy beats, bass boost, and HQ Opus streaming on A1 Swaara.",
             actionUrl = "https://github.com/VarshuDev/A1Swaara_apk",
             type = "music_drop",
             playQuery = "High Energy Gym Motivation Beats"

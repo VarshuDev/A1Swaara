@@ -171,7 +171,7 @@ object SwaaraFastDownloader {
                     val completeNotif = NotificationCompat.Builder(context, CHANNEL_ID)
                         .setSmallIcon(R.drawable.download)
                         .setContentTitle("Download Complete")
-                        .setContentText("\"$title\" saved offline in HQ (320 kbps)")
+                        .setContentText("\"$title\" saved offline")
                         .setProgress(0, 0, false)
                         .setAutoCancel(true)
                         .build()

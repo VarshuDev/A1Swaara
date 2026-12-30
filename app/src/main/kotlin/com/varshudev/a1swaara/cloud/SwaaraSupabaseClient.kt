@@ -96,7 +96,7 @@ object SwaaraSupabaseClient {
                     Log.w(TAG, "GET $table failed: HTTP ${response.code} ${response.message}")
                     return null
                 }
-                val body = response.body?.string() ?: return null
+                val body = response.body.string()
                 if (body.startsWith("[")) JSONArray(body) else JSONArray().put(JSONObject(body))
             }
         } catch (e: Exception) {
@@ -122,7 +122,7 @@ object SwaaraSupabaseClient {
         return try {
             httpClient.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val err = response.body?.string()
+                    val err = response.body.string()
                     Log.w(TAG, "Insert into $table failed [${response.code}]: $err")
                 }
                 response.isSuccessful
@@ -156,7 +156,7 @@ object SwaaraSupabaseClient {
         return try {
             httpClient.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val err = response.body?.string()
+                    val err = response.body.string()
                     Log.w(TAG, "Upsert to $table failed [${response.code}]: $err")
                 }
                 response.isSuccessful
@@ -184,7 +184,7 @@ object SwaaraSupabaseClient {
         return try {
             httpClient.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val err = response.body?.string()
+                    val err = response.body.string()
                     Log.w(TAG, "Patch $table failed [${response.code}]: $err")
                 }
                 response.isSuccessful
@@ -211,7 +211,7 @@ object SwaaraSupabaseClient {
         return try {
             httpClient.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val err = response.body?.string()
+                    val err = response.body.string()
                     Log.w(TAG, "Delete from $table failed [${response.code}]: $err")
                 }
                 response.isSuccessful
@@ -244,7 +244,7 @@ object SwaaraSupabaseClient {
 
         return try {
             httpClient.newCall(req).execute().use { response ->
-                val bodyStr = response.body?.string() ?: return null
+                val bodyStr = response.body.string()
                 if (!response.isSuccessful) {
                     Log.e(TAG, "Supabase Auth Google exchange failed [${response.code}]: $bodyStr")
                     return null
@@ -291,7 +291,7 @@ object SwaaraSupabaseClient {
                     Log.w(TAG, "Session refresh failed: HTTP ${response.code}")
                     null
                 } else {
-                    response.body?.string()?.let { parseSession(JSONObject(it)) }
+                    parseSession(JSONObject(response.body.string()))
                 }
             }
         } catch (e: Exception) {
@@ -311,7 +311,7 @@ object SwaaraSupabaseClient {
         return try {
             httpClient.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
+                val body = response.body.string()
                 JSONObject(body)
             }
         } catch (e: Exception) {

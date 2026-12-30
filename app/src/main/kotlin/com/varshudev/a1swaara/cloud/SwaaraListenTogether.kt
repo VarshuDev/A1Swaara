@@ -142,6 +142,9 @@ object SwaaraListenTogether {
         }
     }
 
+    internal fun canUpdateHostPlayback(active: RoomState?, roomCode: String): Boolean =
+        active != null && active.isHost && active.roomCode == roomCode
+
     suspend fun updateHostPlayback(
         roomCode: String,
         songId: String,
@@ -152,7 +155,7 @@ object SwaaraListenTogether {
         positionMs: Long
     ): Boolean = withContext(Dispatchers.IO) {
         val active = _currentRoom.value ?: return@withContext false
-        if (!active.isHost && active.roomCode != roomCode) return@withContext false
+        if (!canUpdateHostPlayback(active, roomCode)) return@withContext false
 
         val timestamp = System.currentTimeMillis()
         val docData = mapOf(

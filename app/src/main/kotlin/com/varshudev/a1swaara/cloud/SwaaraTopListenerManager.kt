@@ -285,7 +285,7 @@ object SwaaraTopListenerManager {
             var currentSec = 0L
             var currentPlays = 0
 
-            if (existing != null && existing.length() > 0) {
+            if (existing.length() > 0) {
                 val row = existing.getJSONObject(0)
                 currentSec = row.optLong("total_listen_seconds", 0L)
                 currentPlays = row.optInt("play_count", 0)

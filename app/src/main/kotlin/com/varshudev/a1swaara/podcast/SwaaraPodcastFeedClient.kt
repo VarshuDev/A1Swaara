@@ -27,7 +27,7 @@ data class SwaaraPodcastGenre(
 )
 
 /**
- * Sovereign Podcast Feed Extractor for A1 Swaara.
+ * YouTube Podcast Feed Extractor for A1 Swaara.
  * Connects directly to YouTube's search endpoint to fetch authentic, full-length podcast episodes,
  * interviews, and talk shows with real durations, thumbnails, and channel metadata.
  */
@@ -105,9 +105,10 @@ object SwaaraPodcastFeedClient {
             return@withContext cached
         }
 
+        var conn: HttpURLConnection? = null
         try {
             val url = URL(SEARCH_API)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
+            conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10000
                 readTimeout = 10000
@@ -188,6 +189,8 @@ object SwaaraPodcastFeedClient {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to query YouTube podcasts: ${e.message}")
+        } finally {
+            conn?.disconnect()
         }
 
         return@withContext FALLBACK_EPISODES

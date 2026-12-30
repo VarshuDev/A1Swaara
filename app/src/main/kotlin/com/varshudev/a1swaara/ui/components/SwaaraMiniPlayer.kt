@@ -72,7 +72,6 @@ fun SwaaraMiniPlayer(
     SwaaraGlassContainer(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = {
@@ -103,24 +102,38 @@ fun SwaaraMiniPlayer(
                 indication = ripple(color = accentColor.copy(alpha = 0.25f)),
                 onClick = onTap
             ),
-        shape = RoundedCornerShape(16.dp),
-        backgroundColor = SwaaraDeepSurface.copy(alpha = 0.96f),
-        borderColor = Color.White.copy(alpha = 0.08f),
-        borderWidth = 1.dp,
-        shadowElevation = 8.dp
+        shape = RoundedCornerShape(0.dp),
+        backgroundColor = Color(0xFF121218),
+        borderWidth = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            // Top Edge Progress Track (Android docked mini-player)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(Color.White.copy(alpha = 0.06f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .height(2.dp)
+                        .background(SwaaraMagenta)
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Album Art
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(SwaaraElevatedSurface)
                 ) {
                     AsyncImage(
@@ -176,9 +189,8 @@ fun SwaaraMiniPlayer(
 
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onPlayPauseClick()
@@ -187,9 +199,9 @@ fun SwaaraMiniPlayer(
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
-                                color = SwaaraObsidian,
+                                color = SwaaraPrimaryText,
                                 strokeWidth = 2.dp,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         } else {
                             Icon(
@@ -197,8 +209,8 @@ fun SwaaraMiniPlayer(
                                     id = if (isPlaying) R.drawable.pause else R.drawable.play
                                 ),
                                 contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = SwaaraObsidian,
-                                modifier = Modifier.size(16.dp)
+                                tint = SwaaraPrimaryText,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -215,21 +227,6 @@ fun SwaaraMiniPlayer(
                         )
                     }
                 }
-            }
-
-            // Bottom Progress Bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.05f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .height(2.dp)
-                        .background(SwaaraMagenta)
-                )
             }
         }
     }

@@ -112,6 +112,9 @@ object SwaaraDeltaPatcher {
                                                     // Copy verbatim chunk from old APK
                                                     val offset = dis.readLong()
                                                     val length = dis.readInt()
+                                                    require(offset >= 0L && length >= 0) {
+                                                        "Corrupt OP_COPY bounds: offset=$offset, length=$length"
+                                                    }
                                                     oldRaf.seek(offset)
                                                     var remaining = length
                                                     while (remaining > 0) {
@@ -127,6 +130,9 @@ object SwaaraDeltaPatcher {
                                                 OP_INSERT -> {
                                                     // Insert literal bytes from patch
                                                     val length = dis.readInt()
+                                                    require(length >= 0) {
+                                                        "Corrupt OP_INSERT length: $length"
+                                                    }
                                                     var remaining = length
                                                     while (remaining > 0) {
                                                         val toRead = minOf(remaining, buffer.size)
@@ -142,6 +148,9 @@ object SwaaraDeltaPatcher {
                                                     // Byte-by-byte delta: (old + diff) mod 256
                                                     val offset = dis.readLong()
                                                     val length = dis.readInt()
+                                                    require(offset >= 0L && length >= 0) {
+                                                        "Corrupt OP_DIFF bounds: offset=$offset, length=$length"
+                                                    }
                                                     oldRaf.seek(offset)
                                                     var remaining = length
                                                     while (remaining > 0) {
@@ -159,7 +168,7 @@ object SwaaraDeltaPatcher {
                                                 }
 
                                                 else -> {
-                                                    throw IllegalStateException("Unknown delta opcode: $op at offset $writtenBytes")
+                                                    error("Unknown delta opcode: $op at offset $writtenBytes")
                                                 }
                                             }
 

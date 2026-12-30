@@ -55,7 +55,7 @@ data class VisualizerFrame(
 }
 
 /**
- * Sovereign Real-Time Audio Visualizer Engine for A1 Swaara.
+ * Real-Time Audio Visualizer Engine for A1 Swaara.
  * Captures 60 FPS hardware FFT spectrum & waveform data from the active audioSessionId,
  * with automatic fallback to a procedural rhythmic visualizer when permissions/hardware are restricted.
  */

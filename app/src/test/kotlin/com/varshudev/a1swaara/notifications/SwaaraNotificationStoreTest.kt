@@ -31,7 +31,7 @@ class SwaaraNotificationStoreTest {
         val original = SwaaraNotificationItem(
             id = "test_item_123",
             title = "New Album Drop • Sanjith Hegde",
-            message = "Check out the brand new acoustic EP streaming now in 320 KBPS lossless sound.",
+            message = "Check out the brand new acoustic EP streaming now in Opus HQ.",
             timestamp = 1700000000000L,
             type = SwaaraNotificationType.MUSIC_DROP,
             actionUrl = "https://github.com/VarshuDev/A1Swaara_apk",

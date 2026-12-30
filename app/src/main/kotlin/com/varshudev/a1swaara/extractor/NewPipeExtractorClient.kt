@@ -240,9 +240,9 @@ object NewPipeExtractorClient {
         val audioStream = selectedOption?.stream ?: selectBestQualityStream(audioStreams)
 
         if (trackOptions.isNotEmpty()) {
-            _availableTracksByVideoId.value = _availableTracksByVideoId.value + (videoId to trackOptions)
+            _availableTracksByVideoId.value = boundedPut(_availableTracksByVideoId.value, videoId, trackOptions)
             selectedOption?.let { opt ->
-                _selectedTrackKeyByVideoId.value = _selectedTrackKeyByVideoId.value + (videoId to opt.trackKey)
+                _selectedTrackKeyByVideoId.value = boundedPut(_selectedTrackKeyByVideoId.value, videoId, opt.trackKey)
             }
         }
 
@@ -462,7 +462,7 @@ object NewPipeExtractorClient {
         val videoId = result.streamInfo.id
         if (!videoId.isNullOrBlank()) {
             setPreferredTrackKey(videoId, trackKey)
-            _availableTracksByVideoId.value = _availableTracksByVideoId.value + (videoId to options)
+            _availableTracksByVideoId.value = boundedPut(_availableTracksByVideoId.value, videoId, options)
         }
         return result.copy(
             audioStream = chosen.stream,
@@ -507,20 +507,33 @@ object NewPipeExtractorClient {
         }
     }
 
+    private fun <V> boundedPut(map: Map<String, V>, key: String, value: V, maxEntries: Int = 64): Map<String, V> {
+        val next = LinkedHashMap<String, V>(map.size + 1)
+        next.putAll(map)
+        next.remove(key)
+        next[key] = value
+        while (next.size > maxEntries) {
+            val eldest = next.keys.firstOrNull() ?: break
+            next.remove(eldest)
+        }
+        return next
+    }
+
     private fun selectBestQualityStream(
         streams: List<AudioStream>,
         quality: PlayerPreferences.AudioQuality = runCatching { PlayerPreferences.audioQuality }
             .getOrDefault(PlayerPreferences.AudioQuality.Auto)
     ): AudioStream? {
         if (streams.isEmpty()) return null
+        val knownBitrateStreams = streams.filter { it.averageBitrate > 0 }.ifEmpty { streams }
         return when (quality) {
             PlayerPreferences.AudioQuality.Normal -> {
-                // Pick stream closest to 128kbps
-                streams.minByOrNull { abs(it.averageBitrate - 128) }
+                // Pick known-bitrate stream closest to 128kbps
+                knownBitrateStreams.minByOrNull { abs(it.averageBitrate - 128) }
             }
             PlayerPreferences.AudioQuality.High -> {
-                // Pick stream closest to 192kbps
-                streams.minByOrNull { abs(it.averageBitrate - 192) }
+                // Pick known-bitrate stream closest to 192kbps
+                knownBitrateStreams.minByOrNull { abs(it.averageBitrate - 192) }
             }
             else -> {
                 // Auto and Maximum: always pick highest quality
@@ -553,10 +566,7 @@ object NewPipeExtractorClient {
     }
 
     private fun dnsFallbackTargets(): List<NewPipeDnsTarget> {
-        val startIndex = lastSuccessfulDnsIndex
-            ?.plus(1)
-            ?.mod(DNS_RESOLVED_ADDRESS_ATTEMPTS)
-            ?: 0
+        val startIndex = lastSuccessfulDnsIndex?.mod(DNS_RESOLVED_ADDRESS_ATTEMPTS) ?: 0
 
         val resolvedTargets = (0 until DNS_RESOLVED_ADDRESS_ATTEMPTS).map { offset ->
             NewPipeDnsTarget.Resolved((startIndex + offset) % DNS_RESOLVED_ADDRESS_ATTEMPTS)

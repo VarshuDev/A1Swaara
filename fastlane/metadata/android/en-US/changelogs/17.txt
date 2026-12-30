@@ -1,6 +1,6 @@
-* Added Android Auto support (must be enabled in the settings)
-* Improved the audio normalization algorithm
-* Fixed a bug which caused play time of a song to be incorrectly calculated
-* Fixed a bug which caused artists and albums to be incorrectly sorted
-* Fixed a crash that occurred when searching
-* Fixed "this video in not available in your country" problem that affected GB users
+Happy New Year 2027 from A1 Swaara.
+
+* New Year 2027 Midnight Edition Home card, custom cover art, and Activity Center greeting
+* Grounded Android Material layout: docked mini-player, M3 nav indicator, and redesigned Profile dossier
+* Includes all beta features: Editorial Home, Studio Visualizer, Podcast Hub, Hook Clipper, Time Capsule, and Guess the Song
+* Crossfade, precaching, Live Jam host-guard, backup stream, and NewPipe audio selection fixes

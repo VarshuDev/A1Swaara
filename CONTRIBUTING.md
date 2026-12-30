@@ -1,6 +1,6 @@
 # Contributing to A1 Swaara
 
-Thank you for your interest in contributing to **A1 Swaara**! A1 Swaara is an open-source, sovereign high-fidelity music streaming suite engineered by **@varshudev** under the **Velorio Labs** ecosystem.
+Thank you for your interest in contributing to **A1 Swaara**! A1 Swaara is an open-source, privacy-focused YouTube audio client and Android DSP app engineered by **@varshudev**.
 
 We welcome contributions from developers, designers, translators, and audio enthusiasts. Please take a moment to review this guideline before submitting issues or pull requests.
 
@@ -18,7 +18,7 @@ When developing for A1 Swaara, adhere strictly to the following principles:
 
 1. **Zero-Emoji Policy**: No emojis in source code, documentation, UI strings, commit messages, or pull request descriptions. Use clean ASCII symbols, structured markdown tables, or typography instead.
 2. **Deterministic & Private**: No analytics trackers, no telemetry, no third-party behavioral profiling.
-3. **High-Fidelity Audio Integrity**: Any changes to audio pipeline must preserve 320 kbps streaming fidelity and avoid unnecessary transcoding.
+3. **Audio Pipeline Integrity**: Any changes to the audio pipeline must preserve native YouTube WebM/Opus (itag 251) and M4A/AAC stream selection without unnecessary transcoding.
 4. **Architectural Separation**: Maintain clean boundaries between presentation (Jetpack Compose), audio service (AndroidX Media3), and data layer (Room DB / DataStore).
 
 ---
@@ -84,4 +84,4 @@ docs(readme): update build instructions for windows and linux
 * When reporting bugs, include device model, Android version, app version, and steps to reproduce.
 * When suggesting features, explain the use case and how it benefits the A1 Swaara community.
 
-Thank you for helping build a better, sovereign audio experience!
+Thank you for helping improve A1 Swaara.

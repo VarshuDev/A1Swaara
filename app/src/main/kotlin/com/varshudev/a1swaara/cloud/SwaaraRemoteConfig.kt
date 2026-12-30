@@ -95,7 +95,7 @@ data class RemoteConfigState(
     val announcement: SwaaraAnnouncement? = null,
     val festiveVibe: SwaaraFestiveVibe? = null,
     val minRequiredVersion: String = "1.0.0",
-    val recommendedBitrate: String = "320kbps",
+    val recommendedBitrate: String = "160kbps (Opus 251)",
     val frontendUi: SwaaraFrontendUiConfig = SwaaraFrontendUiConfig()
 )
 
@@ -160,7 +160,7 @@ object SwaaraRemoteConfig {
                     ?: listOf("https://pipedapi.ducks.party")
                 streamMode = doc["streamProxyMode"] as? String ?: "direct"
                 minVer = doc["minRequiredVersion"] as? String ?: "1.0.0"
-                bitrate = doc["recommendedBitrate"] as? String ?: "320kbps"
+                bitrate = doc["recommendedBitrate"] as? String ?: "160kbps (Opus 251)"
 
                 val annEnabled = doc["announcementEnabled"] as? Boolean ?: false
                 val annId = doc["announcementId"] as? String ?: ""
@@ -189,7 +189,7 @@ object SwaaraRemoteConfig {
                 }
             }
 
-            // 3. Check sovereign festive broadcast document (notifications/festive_broadcast)
+            // 3. Check festive broadcast document (notifications/festive_broadcast)
             var festiveVibe: SwaaraFestiveVibe? = null
             try {
                 val festiveDoc = SwaaraCloudConfig.getDocument("notifications/festive_broadcast")

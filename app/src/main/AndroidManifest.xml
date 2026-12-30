@@ -323,6 +323,10 @@
                 <action android:name="com.varshudev.a1swaara.widget.NEXT" />
                 <action android:name="com.varshudev.a1swaara.widget.PREV" />
                 <action android:name="com.varshudev.a1swaara.widget.LIKE" />
+                <action android:name="com.varshudev.a1swaara.widget.SHUFFLE" />
+                <action android:name="com.varshudev.a1swaara.widget.REPEAT" />
+                <action android:name="com.varshudev.a1swaara.widget.VOL_DOWN" />
+                <action android:name="com.varshudev.a1swaara.widget.VOL_UP" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -338,11 +342,40 @@
                 <action android:name="com.varshudev.a1swaara.widget.PLAY_PAUSE" />
                 <action android:name="com.varshudev.a1swaara.widget.NEXT" />
                 <action android:name="com.varshudev.a1swaara.widget.PREV" />
-                <action android:name="com.varshudev.a1swaara.widget.LIKE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/swaara_widget_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SwaaraCoverWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_cover_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.varshudev.a1swaara.widget.PLAY_PAUSE" />
+                <action android:name="com.varshudev.a1swaara.widget.NEXT" />
+                <action android:name="com.varshudev.a1swaara.widget.PREV" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/swaara_widget_cover_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SwaaraSmallRedWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_small_red_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.varshudev.a1swaara.widget.PLAY_PAUSE" />
+                <action android:name="com.varshudev.a1swaara.widget.NEXT" />
+                <action android:name="com.varshudev.a1swaara.widget.PREV" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/swaara_widget_small_red_info" />
         </receiver>
 
         <meta-data

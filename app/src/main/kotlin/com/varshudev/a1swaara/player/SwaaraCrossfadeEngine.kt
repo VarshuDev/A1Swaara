@@ -24,6 +24,7 @@ data class DjBlendFrame(
  */
 object SwaaraCrossfadeEngine {
     private var fadeJob: Job? = null
+    private var fadeInJob: Job? = null
     private var isFadingOut = false
     private var isFadingIn = false
 
@@ -48,7 +49,9 @@ object SwaaraCrossfadeEngine {
 
                 if (duration > 0 && currentPosition > 0) {
                     val remainingMs = duration - currentPosition
-                    val fadeDurationMs = crossfadeSeconds * 1000L
+                    val requestedFadeMs = crossfadeSeconds * 1000L
+                    // Never consume more than 40% of a short track/jingle with a fade-out.
+                    val fadeDurationMs = minOf(requestedFadeMs, (duration * 0.40f).toLong().coerceAtLeast(1000L))
 
                     if (remainingMs in 1..fadeDurationMs) {
                         isFadingOut = true
@@ -86,12 +89,16 @@ object SwaaraCrossfadeEngine {
      * Clears outgoing sub-bass ducking and smoothly ramps volume + baseline tempo.
      */
     fun onTrackTransition(scope: CoroutineScope, player: Player) {
+        fadeInJob?.cancel()
+        fadeInJob = null
         val crossfadeSeconds = PlayerPreferences.crossfadeDurationSeconds
         val djEnabled = PlayerPreferences.djAutoBlendEnabled
         val baseSpeed = PlayerPreferences.speed.coerceAtLeast(0.01f)
         SwaaraAudioEngine.clearTransientTransitionEq()
 
         if (crossfadeSeconds <= 0) {
+            isFadingOut = false
+            isFadingIn = false
             player.volume = 1.0f
             player.setPlaybackSpeed(baseSpeed)
             return
@@ -101,37 +108,42 @@ object SwaaraCrossfadeEngine {
         isFadingIn = true
         player.volume = if (djEnabled) 0.10f else 0.05f
 
-        scope.launch(Dispatchers.Main) {
-            val fadeInDurationMs = (crossfadeSeconds * 420L).coerceIn(500L, 2800L)
-            val steps = 25
-            val stepDelay = fadeInDurationMs / steps
-            val entrySpeed = if (djEnabled && PlayerPreferences.djAutoBlendPresetBlend) {
-                (baseSpeed * 1.035f).coerceIn(0.50f, 2.00f)
-            } else {
-                baseSpeed
-            }
-
-            for (step in 1..steps) {
-                if (!isActive || !player.isPlaying) break
-                val t = step.toFloat() / steps
-                val targetVolume = (t.coerceIn(0.05f, 1.0f)).pow(1.2f)
-                player.volume = targetVolume
-                if (djEnabled && PlayerPreferences.djAutoBlendPresetBlend) {
-                    val blendedSpeed = entrySpeed + (baseSpeed - entrySpeed) * t
-                    player.setPlaybackSpeed(blendedSpeed.coerceIn(0.50f, 2.00f))
+        fadeInJob = scope.launch(Dispatchers.Main) {
+            try {
+                val fadeInDurationMs = (crossfadeSeconds * 420L).coerceIn(500L, 2800L)
+                val steps = 25
+                val stepDelay = fadeInDurationMs / steps
+                val entrySpeed = if (djEnabled && PlayerPreferences.djAutoBlendPresetBlend) {
+                    (baseSpeed * 1.035f).coerceIn(0.50f, 2.00f)
+                } else {
+                    baseSpeed
                 }
-                delay(stepDelay)
+
+                for (step in 1..steps) {
+                    if (!isActive || !player.playWhenReady) break
+                    val t = step.toFloat() / steps
+                    val targetVolume = (t.coerceIn(0.05f, 1.0f)).pow(1.2f)
+                    player.volume = targetVolume
+                    if (djEnabled && PlayerPreferences.djAutoBlendPresetBlend) {
+                        val blendedSpeed = entrySpeed + (baseSpeed - entrySpeed) * t
+                        player.setPlaybackSpeed(blendedSpeed.coerceIn(0.50f, 2.00f))
+                    }
+                    delay(stepDelay)
+                }
+                player.volume = 1.0f
+                player.setPlaybackSpeed(baseSpeed)
+                SwaaraAudioEngine.clearTransientTransitionEq()
+            } finally {
+                isFadingIn = false
             }
-            player.volume = 1.0f
-            player.setPlaybackSpeed(baseSpeed)
-            SwaaraAudioEngine.clearTransientTransitionEq()
-            isFadingIn = false
         }
     }
 
     fun stop() {
         fadeJob?.cancel()
         fadeJob = null
+        fadeInJob?.cancel()
+        fadeInJob = null
         isFadingOut = false
         isFadingIn = false
         SwaaraAudioEngine.clearTransientTransitionEq()
