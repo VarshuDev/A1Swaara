@@ -24,6 +24,7 @@ import com.varshudev.a1swaara.ui.screens.leaderboard.SwaaraLeaderboardScreen
 import com.varshudev.a1swaara.ui.screens.jam.SwaaraJamHubScreen
 import com.varshudev.a1swaara.ui.screens.jam.SwaaraLiveJamScreen
 import com.varshudev.a1swaara.ui.screens.podcast.SwaaraPodcastHubScreen
+import com.varshudev.a1swaara.ui.screens.reviews.SwaaraOpenReviewsScreen
 import com.varshudev.a1swaara.ui.screens.wrapped.SwaaraWrappedScreen
 import com.varshudev.a1swaara.utils.toast
 import app.a1swaara.compose.routing.Route0
@@ -59,6 +60,7 @@ val leaderboardRoute = Route1<String?>("leaderboardRoute")
 val jamHubRoute = Route0("jamHubRoute")
 val liveJamRoute = Route0("liveJamRoute")
 val podcastHubRoute = Route0("podcastHubRoute")
+val reviewsRoute = Route0("reviewsRoute")
 val wrappedRoute = Route1<Int?>("wrappedRoute")
 
 @Composable
@@ -148,7 +150,14 @@ fun RouteHandlerScope.GlobalRoutes() {
         SwaaraProfileScreen(
             onDismiss = { pop() },
             onNavigateToLeaderboard = { leaderboardRoute(null) },
-            onNavigateToWrapped = { wrappedRoute(null) }
+            onNavigateToWrapped = { wrappedRoute(null) },
+            onNavigateToReviews = { reviewsRoute() }
+        )
+    }
+
+    reviewsRoute {
+        SwaaraOpenReviewsScreen(
+            onDismiss = { pop() }
         )
     }
 

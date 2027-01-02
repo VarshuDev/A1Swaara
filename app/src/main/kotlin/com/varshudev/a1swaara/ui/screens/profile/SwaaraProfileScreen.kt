@@ -84,6 +84,7 @@ fun SwaaraProfileScreen(
     onDismiss: () -> Unit,
     onNavigateToLeaderboard: () -> Unit,
     onNavigateToWrapped: () -> Unit = {},
+    onNavigateToReviews: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -277,6 +278,7 @@ fun SwaaraProfileScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 ProfileExploreGroup(
                     onLeaderboardClick = onNavigateToLeaderboard,
+                    onReviewsClick = onNavigateToReviews,
                     onFeatureTourClick = openFeatureTour
                 )
             }
@@ -735,6 +737,7 @@ private fun ProfileCloudSyncGroup(
 @Composable
 private fun ProfileExploreGroup(
     onLeaderboardClick: () -> Unit,
+    onReviewsClick: () -> Unit,
     onFeatureTourClick: () -> Unit
 ) {
     Column(
@@ -750,6 +753,20 @@ private fun ProfileExploreGroup(
             title = "Top Listener Leaderboard",
             subtitle = "Global fan rankings & streaming crowns",
             onClick = onLeaderboardClick
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(1.dp)
+                .background(HairlineDivider)
+        )
+        ProfileGroupedRow(
+            iconRes = R.drawable.star,
+            iconTint = SwaaraColors.Emerald,
+            title = "Verified Reviews",
+            subtitle = "Ratings & feedback on OpenReviews",
+            onClick = onReviewsClick
         )
         Box(
             modifier = Modifier

@@ -20,6 +20,8 @@
 <p align="center">
 
 [![Domain by devs.li](https://devs.li/badge.svg)](https://swaara.devs.li)
+[![OpenReviews](https://openreviews-nu.vercel.app/api/badge/a1swaara#gh-dark-mode-only)](https://openreviews-nu.vercel.app/r/a1swaara)
+[![OpenReviews](https://openreviews-nu.vercel.app/api/badge/a1swaara?theme=light#gh-light-mode-only)](https://openreviews-nu.vercel.app/r/a1swaara)
 
 </p>
 
