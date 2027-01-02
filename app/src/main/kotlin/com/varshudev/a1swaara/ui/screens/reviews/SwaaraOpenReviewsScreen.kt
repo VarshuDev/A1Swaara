@@ -550,7 +550,7 @@ private fun StarRow(rating: Int, sizeDp: Int) {
     }
 }
 
-private fun openInAppBrowser(context: Context, url: String) {
+internal fun openInAppBrowser(context: Context, url: String) {
     val uri = url.toUri()
     val customTabIntent = Intent(Intent.ACTION_VIEW, uri).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

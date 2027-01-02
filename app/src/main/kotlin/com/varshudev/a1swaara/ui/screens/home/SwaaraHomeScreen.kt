@@ -74,6 +74,7 @@ import com.varshudev.a1swaara.cloud.SwaaraRemotePromoCard
 import com.varshudev.a1swaara.cloud.SwaaraSoundVibe
 import com.varshudev.a1swaara.cloud.TrendingSong
 import com.varshudev.a1swaara.preferences.DataPreferences
+import com.varshudev.a1swaara.reviews.OpenReviewsPromptManager
 import com.varshudev.a1swaara.ui.components.SwaaraAmbientBackground
 import com.varshudev.a1swaara.ui.components.SwaaraBrandLoader
 import com.varshudev.a1swaara.ui.components.SwaaraColors
@@ -100,6 +101,9 @@ import com.varshudev.a1swaara.ui.screens.leaderboardRoute
 import com.varshudev.a1swaara.ui.screens.liveJamRoute
 import com.varshudev.a1swaara.ui.screens.podcast.SwaaraPodcastEnvironment
 import com.varshudev.a1swaara.ui.screens.profileRoute
+import com.varshudev.a1swaara.ui.screens.reviews.SwaaraReviewHomeCard
+import com.varshudev.a1swaara.ui.screens.reviews.SwaaraReviewPromptDialog
+import com.varshudev.a1swaara.ui.screens.reviewsRoute
 import com.varshudev.a1swaara.ui.screens.searchRoute
 import com.varshudev.a1swaara.ui.screens.wrapped.SwaaraWrappedSheenOverlay
 import com.varshudev.a1swaara.ui.screens.wrappedRoute
@@ -186,6 +190,15 @@ fun SwaaraHomeScreen(
     var showJamDialog by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
 
+    val reviewDialogEligible = remember {
+        OpenReviewsPromptManager.recordSessionStart(userPrefs)
+        OpenReviewsPromptManager.shouldShowDialog(userPrefs)
+    }
+    var showReviewDialog by remember { mutableStateOf(reviewDialogEligible) }
+    var showReviewBanner by remember {
+        mutableStateOf(OpenReviewsPromptManager.shouldShowHomeBanner(userPrefs))
+    }
+
     val showWrappedHomeBanner = remember {
         val now = System.currentTimeMillis()
         if (DataPreferences.wrappedHomeBannerFirstSeenMs <= 0L) {
@@ -260,6 +273,30 @@ fun SwaaraHomeScreen(
     if (showNotificationDialog) {
         SwaaraNotificationSheet(
             onDismiss = { showNotificationDialog = false }
+        )
+    }
+
+    if (showReviewDialog && !showSignInModal && !showJamDialog && !showNotificationDialog) {
+        SwaaraReviewPromptDialog(
+            onWriteReview = {
+                OpenReviewsPromptManager.markCompleted(userPrefs)
+                showReviewDialog = false
+                showReviewBanner = false
+            },
+            onSeeReviews = {
+                OpenReviewsPromptManager.snoozeDialog(userPrefs)
+                showReviewDialog = false
+                reviewsRoute.global()
+            },
+            onLater = {
+                OpenReviewsPromptManager.snoozeDialog(userPrefs)
+                showReviewDialog = false
+            },
+            onDontAskAgain = {
+                OpenReviewsPromptManager.markCompleted(userPrefs)
+                showReviewDialog = false
+                showReviewBanner = false
+            }
         )
     }
 
@@ -1247,6 +1284,19 @@ fun SwaaraHomeScreen(
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
+                if (showReviewBanner) {
+                    SwaaraReviewHomeCard(
+                        onOpenReviews = {
+                            reviewsRoute.global()
+                        },
+                        onDismiss = {
+                            OpenReviewsPromptManager.dismissBanner(userPrefs)
+                            showReviewBanner = false
+                        }
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
